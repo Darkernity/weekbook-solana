@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Weekbook entry point. Python standard library only.
+HOST (127.0.0.1), PORT (8404), COINGECKO_API_KEY from env. Upstream failures
+are returned loudly; sample data is never substituted for live data."""
+import json, os, threading, time
+from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse, quote
+from coingecko import Client, NotFound, UpstreamError, is_address, now_iso
+from engine import MAX_CHECKUP, RULES_VERSION, bought_tokens, build, in_window, snapshot_hash
+
+ROOT=Path(__file__).parent; CACHE,LOCK={},threading.Lock()
+CACHE_TTL=int(os.environ.get("CACHE_TTL_SECONDS","300")); HITS=defaultdict(deque)
+RATE=int(os.environ.get("RATE_LIMIT_PER_5MIN","30"))
+
+def week(address, client=None):
+    c=client or Client(); end=datetime.now(timezone.utc).replace(second=0,microsecond=0)
+    start=end-timedelta(days=7); fmt=lambda t:t.strftime("%Y-%m-%dT%H:%M")
+    win=f"from={fmt(start)}&to={fmt(end)}"
+    ep={"trades":f"/onchain/networks/solana/wallets/{address}/trades",
+        "transfers":f"/onchain/networks/solana/wallets/{address}/transfers",
+        "balances":f"/onchain/wallets/{address}/balances",
+        "pnl":f"/onchain/wallets/{address}/pnl"}
+    fetched={}; gaps=[]
+    def trades():
+        r=c.paginate(f"{ep['trades']}?{win}",max_pages=3); fetched["trades"]=now_iso(); return r
+    def transfers():
+        r=c.paginate(f"{ep['transfers']}?{win}",max_pages=3); fetched["transfers"]=now_iso(); return r
+    def simple(name):
+        try: d=c.get(f"{ep[name]}?networks=solana")
+        except NotFound: d=None; gaps.append(f"{name} endpoint returned 404 for this wallet.")
+        fetched[name]=now_iso(); return ((d or {}).get("data") or {}).get("attributes") or {}
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        f=[ex.submit(trades),ex.submit(transfers),ex.submit(simple,"balances"),ex.submit(simple,"pnl")]
+        (tr,trunc,tp),(tf,ttrunc,fp),bal,pnl=[x.result() for x in f]
+    tr_w=in_window(tr,start,end)
+    # token names/prices: balances + pnl stats first, then CoinGecko token endpoint for the rest
+    meta={}
+    for b in bal.get("balances") or []:
+        meta[b.get("address")]={"name":b.get("name"),"symbol":b.get("symbol"),"price_usd":b.get("price_usd"),
+                                "total_reserve_in_usd":b.get("total_reserve_in_usd")}
+    for s in pnl.get("token_stats") or []:
+        meta.setdefault(s.get("address"),{"name":s.get("name"),"symbol":s.get("symbol")})
+    mints=[]
+    for t in tr_w: mints += [t.get("from_token_address"),t.get("to_token_address")]
+    for t in tf: mints.append(t.get("token_address"))
+    tf_mints={t.get("token_address") for t in tf}
+    need=[m for m in dict.fromkeys(mints) if m and (m not in meta or not meta[m].get("symbol") or (m in tf_mints and not meta[m].get("price_usd")))]
+    if len(need)>60:
+        gaps.append(f"{len(need)-60} less-recent tokens were not looked up by name (60-token lookup limit); their addresses are shown shortened.")
+        need=need[:60]
+    for m,d in c.tokens_parallel(need).items():
+        if d: meta[m]={**(meta.get(m) or {}),**{k:d.get(k) for k in ("name","symbol","price_usd","total_reserve_in_usd","image_url") if d.get(k) is not None}}
+    buys=bought_tokens(tr_w)[:MAX_CHECKUP]; checkups={}
+    if buys:
+        with ThreadPoolExecutor(max_workers=5) as ex:
+            checkups=dict(zip([m for m,_ in buys], ex.map(lambda m:c.checkup_raw(m),[m for m,_ in buys])))
+    snap={"address":address,"window":{"start":start.isoformat().replace("+00:00","Z"),
+        "end":end.isoformat().replace("+00:00","Z"),"days":7,"timezone":"UTC"},
+        "endpoints":ep,"fetched":fetched,"trades":tr,"transfers":tf,"trades_truncated":trunc,
+        "transfers_truncated":ttrunc,"balances":bal,"pnl":pnl,"token_meta":meta,"checkups":checkups,"gaps":gaps}
+    r=build(snap,now=end)
+    return {"product":"Weekbook","address":address,"as_of":now_iso(),**r,
+        "snapshot_sha256":snapshot_hash(snap),"pages_loaded":{"trades":tp,"transfers":fp},
+        "tools_called":c.calls,"attribution":"Data by CoinGecko API",
+        "disclaimer":"Check-up labels are Weekbook's own rules, not CoinGecko fields or ratings. Not financial advice. Read-only; Weekbook never asks you to connect or sign anything."}
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self,*a): pass
+    def send_body(self,code,body,ctype="application/json"):
+        b=body if isinstance(body,bytes) else body.encode()
+        self.send_response(code); self.send_header("Content-Type",ctype+"; charset=utf-8")
+        self.send_header("Content-Length",str(len(b))); self.send_header("X-Content-Type-Options","nosniff")
+        self.end_headers(); self.wfile.write(b)
+    def json(self,code,obj): self.send_body(code,json.dumps(obj))
+    def rate_ok(self):
+        ip=self.headers.get("X-Forwarded-For",self.client_address[0]).split(",")[0]; q,t=HITS[ip],time.time()
+        while q and q[0]<t-300: q.popleft()
+        if len(q)>=RATE: return False
+        q.append(t); return True
+    def cached(self,key,fn):
+        with LOCK:
+            h=CACHE.get(key)
+            if h and time.time()-h[0]<CACHE_TTL: return h[1],True
+        v=fn()
+        with LOCK: CACHE[key]=(time.time(),v)
+        return v,False
+    def do_GET(self):
+        u=urlparse(self.path)
+        try:
+            if u.path=="/": return self.send_body(200,(ROOT/"static/index.html").read_bytes(),"text/html")
+            if u.path=="/api/health":
+                return self.json(200,{"ok":True,"product":"Weekbook","rules_version":RULES_VERSION,
+                    "coingecko_key_configured":bool(os.environ.get("COINGECKO_API_KEY")),"time":now_iso()})
+            if u.path=="/api/week":
+                a=(parse_qs(u.query).get("address") or [""])[0].strip()
+                if a.lower().startswith("0x"):
+                    return self.json(400,{"error":"That looks like an Ethereum address (starts with 0x). Weekbook reads Solana wallets only."})
+                if not is_address(a):
+                    return self.json(400,{"error":"That doesn't look like a complete Solana address. Check that you copied the whole address with no extra words or spaces."})
+                if not self.rate_ok(): return self.json(429,{"error":"A lot of people are checking their week right now. Wait a few minutes and try again."})
+                v,hit=self.cached("w:"+a,lambda:week(a)); return self.json(200,{**v,"cached":hit})
+            return self.json(404,{"error":"not found"})
+        except UpstreamError as e:
+            return self.json(503 if e.status==503 else 429 if e.status==429 else 502,
+                {"error":"We couldn't reach Solana data right now. Your wallet is fine — our data source didn't respond.","detail":str(e)})
+        except Exception as e:
+            return self.json(500,{"error":"internal error","detail":type(e).__name__})
+
+if __name__=="__main__":
+    host,port=os.environ.get("HOST","127.0.0.1"),int(os.environ.get("PORT","8404"))
+    print(f"Weekbook on http://{host}:{port}",flush=True); ThreadingHTTPServer((host,port),H).serve_forever()
