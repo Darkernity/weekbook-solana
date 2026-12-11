@@ -1,0 +1,103 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weekbook — Your Solana week, in plain English</title>
+<style>
+:root{--bg:#FAF8F5;--card:#fff;--sub:#F3EFE9;--all:#F4F5F8;--bd:#E7E0D6;--ink:#1C1917;--ink2:#57534E;--mut:#78716C;--acc:#C24625;--acch:#A93B1D}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;font-size:15px;line-height:1.55}
+.wrap{max-width:720px;margin:0 auto;padding:24px 24px 64px}header{display:flex;justify-content:space-between;align-items:center;padding:8px 0 28px}
+.logo{font-weight:800;font-size:20px;letter-spacing:-.02em}.logo span{color:var(--acc)}
+.pill{font-size:12px;font-weight:650;color:var(--ink2);background:var(--sub);border:1px solid var(--bd);border-radius:999px;padding:5px 12px}
+.over{font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+h1{font-size:36px;line-height:1.12;letter-spacing:-.03em;margin:10px 0 12px}h2{font-size:18px;margin:4px 0 8px;letter-spacing:-.01em}
+.lede{color:var(--ink2);font-size:17px;max-width:560px}.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:24px;margin:24px 0;box-shadow:0 1px 2px rgba(28,25,23,.04),0 8px 24px rgba(28,25,23,.03)}
+.hero{background:linear-gradient(135deg,#FFF2E6,#FFE2CA 55%,#FFD4BC);border-radius:24px;padding:28px;border:1px solid #F3D9C4}
+.big{font-size:48px;font-weight:800;letter-spacing:-.03em;line-height:1.08;margin:8px 0 2px}
+.story{font-size:19px;line-height:1.55;font-weight:500;margin:16px 0}
+label{font-weight:650;font-size:13px}input{width:100%;padding:14px 16px;font-size:15px;border:1px solid #D5CBBF;border-radius:12px;background:#fff;margin:6px 0 12px;font-family:ui-monospace,Menlo,monospace}
+button{background:var(--acc);color:#fff;border:0;border-radius:12px;padding:13px 20px;font-size:15px;font-weight:700;cursor:pointer}button:hover{background:var(--acch)}
+button.ghost{background:#fff;color:var(--ink);border:1px solid #D5CBBF;font-weight:650;padding:9px 14px;font-size:13px}
+.chip{display:inline-block;background:rgba(255,255,255,.78);border-radius:12px;padding:10px 14px;margin:0 8px 8px 0}.chip b{display:block;font-size:17px}.chip small{color:var(--ink2)}
+.row{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--bd);font-variant-numeric:tabular-nums}.row:first-of-type{border-top:0}
+.r{text-align:right;flex-shrink:0}.mut{color:var(--mut);font-size:13px}.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all}
+.tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.typical{background:#E8F5EE;color:#19613D}.caution{background:#FEF3DC;color:#854D0E}.headsup{background:#FDECE8;color:#9E2A1C}.unknown{background:#EFECE7;color:#44403C}
+.subcard{background:var(--sub);border:1px solid var(--bd);border-radius:12px;padding:16px;margin:12px 0}
+.check{display:flex;justify-content:space-between;gap:12px;padding:7px 0;flex-wrap:wrap}
+details{margin-top:10px}summary{cursor:pointer;color:var(--ink2);font-size:13px;font-weight:650}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:6px 4px;border-top:1px solid var(--bd);text-align:left;vertical-align:top;word-break:break-all}
+.alltime{background:var(--all);border-color:#D8DDE6}.badge{background:#E4E8F0;color:#334155}
+.err{background:#FDECE8;border:1px solid #F7C6BB;color:#9E2A1C;border-radius:12px;padding:16px;margin:16px 0}
+.ex{margin:6px 6px 0 0}footer{color:var(--mut);font-size:13px;text-align:center;margin-top:36px}
+a{color:var(--acc)}@media(max-width:640px){.wrap{padding:16px 16px 48px}h1{font-size:28px}.big{font-size:36px}.card,.hero{padding:18px}}
+@media print{body{background:#fff}.noprint{display:none!important}.card,.hero{box-shadow:none;break-inside:avoid;border:1pt solid #D5CBBF}@page{margin:14mm}}
+</style></head><body><div class="wrap">
+<header><div class="logo">Week<span>book</span></div><div class="pill">Solana · Read-only</div></header>
+<main id="main">
+<section id="landing"><div class="over">7-day wallet summary</div>
+<h1>Your Solana week, in plain English.</h1>
+<p class="lede">Paste any Solana wallet address to get a clear 7-day recap — what you swapped, money sent and received, what you hold now, and a friendly check-up on any smaller coins you bought.</p>
+<div class="card"><label for="addr">Solana wallet address</label>
+<input id="addr" placeholder="Paste a Solana address" autocomplete="off" spellcheck="false">
+<button id="go">Read my week</button>
+<p class="mut">No login. Never asks to connect or sign anything. Only reads public Solana history.</p>
+<details><summary>Where do I find my address?</summary><p class="mut">Open Phantom, Solflare, or Backpack → tap your wallet name or “Receive” → copy your Solana address (32–44 letters and numbers, never starts with 0x). Sharing an address only lets people see public activity; it cannot move your funds.</p></details>
+<p class="mut" style="margin-top:18px">Or preview a public example wallet (recent traders in trending Solana pools, found via CoinGecko on Dec 11, 2026 — live data, so their weeks keep changing):</p>
+<button class="ghost ex" data-a="J8DF274FN8GHueeaYAAkU4Nk8awP4ZJeVozsJH7ATLxs">Active week example</button>
+<button class="ghost ex" data-a="3eaGDGV3BAMPB6ugruzMgjz8eH5jXrbGkskRHCEfVhwW">Busy trader example</button>
+</div><div id="msg"></div></section>
+<section id="report"></section></main>
+<footer>Every number links to its exact source and timestamp. Data by <a href="https://www.coingecko.com/en/api">CoinGecko API</a>. Check-up labels are Weekbook's own rules, not CoinGecko fields. Not financial advice.</footer>
+</div><script>
+const $=s=>document.querySelector(s), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=v=>v==null?"—":(v<0?"-":"")+"$"+Math.abs(v).toLocaleString("en-US",{maximumFractionDigits:Math.abs(v)>=100?0:2,minimumFractionDigits:Math.abs(v)>=100?0:2});
+const num=v=>v==null?"?":Number(v).toLocaleString("en-US",{maximumFractionDigits:Math.abs(v)>=1000?0:Math.abs(v)>=1?3:6});
+const day=s=>s?new Date(s).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"}):"";
+const short=a=>a&&a.length>10?a.slice(0,4)+"…"+a.slice(-4):a;
+let R=null,showAll={};
+async function load(a){
+ $("#msg").innerHTML="";$("#report").innerHTML='<div class="card"><b>Reading this week…</b><p class="mut">Reading swaps, removing swap duplicates from transfers, looking up holdings, and running the smaller-coin check-up. Busy wallets take a little longer.</p></div>';
+ try{const r=await fetch("/api/week?address="+encodeURIComponent(a));const d=await r.json();
+  if(!r.ok)throw new Error(d.error||"Something went wrong");R=d;showAll={};
+  history.replaceState(null,"","/?a="+encodeURIComponent(a));render();
+ }catch(e){$("#report").innerHTML='<div class="err"><b>'+esc(e.message)+'</b><p class="mut">Your wallet is fine. Check the address, or try again in a moment.</p></div>'}}
+function rows(list,key,fn){const n=showAll[key]?list.length:6;let h=list.slice(0,n).map(fn).join("");
+ if(list.length>6)h+='<button class="ghost noprint" onclick="showAll.'+key+'=!showAll.'+key+';render()">'+(showAll[key]?"Show fewer":"Show all "+list.length)+"</button>";return h}
+function render(){const d=R,m=d.metrics;
+ const swap=r=>'<div class="row"><div><b>'+esc(num(r.from_amount))+" "+esc(r.from_symbol)+" → "+esc(num(r.to_amount))+" "+esc(r.to_symbol)+'</b><div class="mut">'+esc(r.dex||"")+' · <a target="_blank" rel="noopener" href="https://solscan.io/tx/'+esc(r.tx_hash)+'">Receipt ↗</a></div></div><div class="r"><b>'+money(r.usd)+'</b><div class="mut">'+day(r.time)+"</div></div></div>";
+ const tr=r=>'<div class="row"><div><span class="tag '+(r.direction=="in"?"typical":"unknown")+'">'+(r.direction=="in"?"In":"Out")+"</span> <b>"+esc(num(r.amount))+" "+esc(r.symbol)+'</b><div class="mut">'+(r.direction=="in"?"from ":"to ")+esc(short(r.counterparty))+' · <a target="_blank" rel="noopener" href="https://solscan.io/tx/'+esc(r.tx_hash)+'">Receipt ↗</a></div></div><div class="r"><b>'+money(r.usd_at_todays_price)+'</b><div class="mut">'+day(r.time)+"</div></div></div>";
+ const hold=h=>'<div class="row"><div><b>'+esc(h.symbol)+'</b> <span class="mut">'+esc(h.name||"")+'</span><div class="mut">'+esc(num(h.amount))+" coins"+(h.h24_change_pct==null?"":" · "+(h.h24_change_pct>=0?"+":"")+h.h24_change_pct.toFixed(1)+"% in 24h")+'</div></div><div class="r"><b>'+(h.usd==null?"no known price":money(h.usd))+'</b><div class="mut">'+(d.holdings_usd&&h.usd?(h.usd/d.holdings_usd*100).toFixed(0)+"% of wallet":"")+"</div></div></div>";
+ const cu=c=>'<div class="subcard"><div class="check"><div><b>'+esc(c.symbol)+'</b> <span class="mut">'+esc(c.name||"")+'</span><div class="mut">Bought '+money(c.bought_usd)+" across "+c.buy_swaps+' swap(s) this week</div></div><span class="tag '+c.tier+'">'+esc(c.overall)+"</span></div>"+
+  c.checks.map(k=>'<div class="check"><span>'+esc(k.check)+'</span><span><span class="tag '+k.tier+'">'+esc(k.label)+'</span> <span class="mut">'+esc(k.detail)+"</span></span></div>").join("")+
+  "<p>"+esc(c.takeaway)+'</p><details><summary>See exact numbers &amp; where they came from</summary><table>'+c.checks.map(k=>"<tr><td>"+esc(k.check)+"</td><td>"+esc(k.value)+'</td><td class="mono">'+esc(k.endpoint)+"<br>"+esc(k.field)+"<br>"+esc(k.fetched_at)+"</td></tr>").join("")+'</table><p class="mut">'+esc(c.note)+" Mint: <span class=mono>"+esc(c.mint)+"</span></p></details></div>";
+ $("#report").innerHTML=
+ '<div class="hero"><div class="over">Your 7-day Weekbook · '+day(d.window.start)+" – "+day(d.window.end)+' (UTC)</div><div class="big">'+esc(d.hero)+'</div><div class="mut">'+esc(d.hero_sub)+" · "+esc(short(d.address))+'</div><p class="story">'+d.sentences.map(esc).join(" ")+"</p>"+
+ '<span class="chip"><small>Swapped</small><b>'+(m.swap_usd.value==null?m.swap_count.value+" swaps":money(m.swap_usd.value))+'</b></span><span class="chip"><small>Direct transfers</small><b>'+m.direct_transfers_shown.value+'</b></span><span class="chip"><small>Holdings now</small><b>'+money(d.holdings_usd)+"</b></span>"+
+ (d.swaps_truncated?'<p class="tag caution" style="display:block;padding:10px 14px;border-radius:12px">Showing the most recent swaps we loaded — this wallet swapped more than that, so totals say “at least”.</p>':"")+"</div>"+
+ '<div class="card"><div class="over">Swaps · last 7 days</div><h2>What you swapped</h2>'+(d.swaps.length?rows(d.swaps,"s",swap):'<p class="mut">No swaps this week.</p>')+"</div>"+
+ '<div class="card"><div class="over">Direct transfers · last 7 days</div><h2>Money sent &amp; received</h2><p class="mut">Direct transfers only — '+d.swap_transfers_removed+' movements that were part of a swap were removed so nothing is counted twice. Dollar values use today\'s prices.</p><p><span class="tag typical">Received '+money(m.received_usd_today.value)+'</span> <span class="tag unknown">Sent '+money(m.sent_usd_today.value)+"</span></p>"+
+ (d.transfers.length?rows(d.transfers,"t",tr):'<p class="mut">No direct transfers worth $1 or more.</p>')+(d.transfers_hidden?'<p class="mut">'+d.transfers_hidden+" tiny or unpriced transfers hidden (often spam).</p>":"")+"</div>"+
+ '<div class="card"><div class="over">New buy check-up · up to 5 tokens</div><h2>A quick check-up on smaller coins you bought</h2><p class="mut">Three simple checks — how easy they are to sell, how widely held they are, and whether the creator still holds special controls. Labels are Weekbook\'s own rules, not CoinGecko fields.</p>'+
+ (d.checkups.length?d.checkups.map(cu).join(""):'<p class="mut">You didn\'t buy any smaller or newer tokens this week.</p>')+"</div>"+
+ '<div class="card"><div class="over">Current snapshot</div><h2>What you hold now</h2><p><b>'+money(d.holdings_usd)+"</b> across "+d.holdings.length+" tokens"+(d.dust_holdings?' <span class="mut">('+d.dust_holdings+" under $1)</span>":"")+"</p>"+
+ (d.holdings.length?rows(d.holdings,"h",hold):'<p class="mut">Nothing here yet.</p>')+"</div>"+
+ '<div class="card alltime"><div class="over">Long-term context</div><h2>All-time profit &amp; loss <span class="tag badge">ALL-TIME · NOT THIS WEEK</span></h2><p class="mut">'+esc(d.all_time_pnl.note)+'</p><span class="chip"><small>Locked in (completed sells)</small><b>'+money(d.all_time_pnl.realized_usd)+'</b></span><span class="chip"><small>On paper (current holdings)</small><b>'+money(d.all_time_pnl.unrealized_usd)+"</b></span></div>"+
+ '<div class="card"><div class="over">Transparency &amp; limits</div><h2>What we couldn\'t check</h2><ul>'+d.gaps.map(g=>"<li>"+esc(g)+"</li>").join("")+"</ul>"+
+ '<details><summary>Where every number came from</summary><table><tr><th>Number</th><th>Value</th><th>CoinGecko endpoint · field · fetched</th></tr>'+
+ Object.entries(m).map(([k,v])=>"<tr><td>"+esc(k)+"</td><td>"+esc(v.value)+'</td><td class="mono">'+esc(v.endpoint)+"<br>"+esc(v.field)+(v.formula?"<br>"+esc(v.formula):"")+"<br>"+esc(v.fetched_at)+"</td></tr>").join("")+"</table></details></div>"+
+ '<div class="card"><div class="over">Verifiable snapshot</div><p class="mono">SHA-256 '+esc(d.snapshot_sha256)+'</p><p class="mut">A fingerprint of the exact data behind this report. Generated '+esc(d.as_of)+' · Data by CoinGecko API · '+esc(d.rules_version)+'</p><div class="noprint"><button class="ghost" id="copy">Copy share link</button> <button class="ghost" id="md">Download Markdown</button> <button class="ghost" id="js">Download JSON</button> <button class="ghost" onclick="window.print()">Print / PDF</button></div><p class="mut">Anyone with the share link can view this wallet\'s public Solana history. The link always shows the latest 7 days.</p></div>';
+ $("#copy").onclick=async e=>{await navigator.clipboard.writeText(location.href);e.target.textContent="Link copied"};
+ $("#js").onclick=()=>dl(JSON.stringify(d,null,2),"weekbook-"+short(d.address)+".json","application/json");
+ $("#md").onclick=()=>dl(markdown(d),"weekbook-"+short(d.address)+".md","text/markdown");
+ window.scrollTo({top:$("#report").offsetTop-10,behavior:"smooth"})}
+function dl(s,n,t){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([s],{type:t}));a.download=n;a.click()}
+function markdown(d){return "# Weekbook — 7-Day Solana Summary\n\nWallet: `"+d.address+"`  \nWindow (UTC): "+d.window.start+" to "+d.window.end+"  \nSnapshot SHA-256: `"+d.snapshot_sha256+"`\n\n## Your week in 3 sentences\n\n"+d.sentences.join(" ")+
+"\n\n## What you swapped\n\n"+(d.swaps.map(r=>"- "+r.time+" — "+num(r.from_amount)+" "+r.from_symbol+" → "+num(r.to_amount)+" "+r.to_symbol+" ("+money(r.usd)+", "+(r.dex||"")+") tx `"+r.tx_hash+"`").join("\n")||"None.")+
+"\n\n## Money sent & received (swap duplicates removed; today's prices)\n\n"+(d.transfers.map(r=>"- "+r.time+" — "+r.direction+" "+num(r.amount)+" "+r.symbol+" ("+money(r.usd_at_todays_price)+")").join("\n")||"None.")+
+"\n\n## Check-up on smaller buys (Weekbook's own labels, not CoinGecko fields)\n\n"+(d.checkups.map(c=>"- **"+c.symbol+"** — "+c.overall+". "+c.checks.map(k=>k.check+": "+k.label+" ("+k.detail+")").join("; ")).join("\n")||"None.")+
+"\n\n## What you hold now\n\n"+d.holdings.map(h=>"- "+h.symbol+": "+num(h.amount)+" ("+(h.usd==null?"no known price":money(h.usd))+")").join("\n")+
+"\n\n## All-time profit & loss (NOT this week)\n\nLocked in: "+money(d.all_time_pnl.realized_usd)+" · On paper: "+money(d.all_time_pnl.unrealized_usd)+"\n\n## What we couldn't check\n\n"+d.gaps.map(g=>"- "+g).join("\n")+
+"\n\n## Provenance\n\n| Number | Value | Endpoint | Field | Fetched |\n|---|---|---|---|---|\n"+Object.entries(d.metrics).map(([k,v])=>"| "+k+" | "+v.value+" | `"+v.endpoint+"` | `"+v.field+"` | "+v.fetched_at+" |").join("\n")+"\n\nData by CoinGecko API. Not financial advice.\n"}
+$("#go").onclick=()=>{const a=$("#addr").value.trim();if(!a){$("#msg").innerHTML='<div class="err">Paste a Solana wallet address above, or tap one of the example wallets.</div>';return}load(a)};
+$("#addr").addEventListener("keydown",e=>{if(e.key=="Enter")$("#go").click()});
+document.querySelectorAll(".ex").forEach(b=>b.onclick=()=>{$("#addr").value=b.dataset.a;load(b.dataset.a)});
+const q=new URLSearchParams(location.search).get("a");if(q){$("#addr").value=q;load(q)}
+</script></body></html>
