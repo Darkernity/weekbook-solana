@@ -2,6 +2,8 @@
 """Weekbook entry point. Python standard library only.
 HOST (127.0.0.1), PORT (8404), COINGECKO_API_KEY from env. Upstream failures
 are returned loudly; sample data is never substituted for live data."""
+import csv
+import io
 import json, os, threading, time
 from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
@@ -15,6 +17,57 @@ from engine import MAX_CHECKUP, RULES_VERSION, bought_tokens, build, in_window, 
 ROOT=Path(__file__).parent; CACHE,LOCK={},threading.Lock()
 CACHE_TTL=int(os.environ.get("CACHE_TTL_SECONDS","300")); HITS=defaultdict(deque)
 RATE=int(os.environ.get("RATE_LIMIT_PER_5MIN","30"))
+
+RECORD_COLUMNS = (
+    "record_type", "timestamp_utc", "tx_hash", "direction", "kind",
+    "from_mint", "from_symbol", "from_amount", "to_mint", "to_symbol", "to_amount",
+    "token_mint", "token_symbol", "token_amount", "usd_value", "valuation_basis", "solscan_url",
+)
+
+def records_csv(report):
+    output = io.StringIO(newline="")
+    writer = csv.DictWriter(output, fieldnames=RECORD_COLUMNS)
+    writer.writeheader()
+    transfers = report.get("all_direct_transfers", report["transfers"])
+    for record_type, rows in (("swap", report["swaps"]), ("transfer", transfers)):
+        for row in rows:
+            timestamp = row.get("time")
+            if timestamp:
+                try:
+                    utc = datetime.fromisoformat(str(timestamp).replace("Z", "+00:00")).astimezone(timezone.utc)
+                    timestamp = utc.isoformat().replace("+00:00", "Z")
+                except (ValueError, TypeError):
+                    pass  # keep upstream string verbatim rather than 500
+            tx_hash = row.get("tx_hash")
+            record = {
+                "record_type": record_type,
+                "timestamp_utc": timestamp,
+                "tx_hash": tx_hash,
+                "solscan_url": f"https://solscan.io/tx/{quote(tx_hash, safe='')}" if tx_hash else None,
+            }
+            if record_type == "swap":
+                record.update(
+                    kind=row.get("kind"),
+                    from_mint=row.get("from_mint"), from_symbol=row.get("from_symbol"),
+                    from_amount=row.get("from_amount"),
+                    to_mint=row.get("to_mint"), to_symbol=row.get("to_symbol"),
+                    to_amount=row.get("to_amount"),
+                    usd_value=row.get("usd"), valuation_basis="CoinGecko-reported trade USD",
+                )
+            else:
+                record.update(
+                    direction=row.get("direction"),
+                    token_mint=row.get("mint"), token_symbol=row.get("symbol"), token_amount=row.get("amount"),
+                    usd_value=row.get("usd_at_todays_price"), valuation_basis="Today's token price",
+                )
+            # On-chain labels can contain spreadsheet formulas. Keep numbers numeric.
+            for column, value in record.items():
+                if isinstance(value, str) and (
+                    value.startswith(("\t", "\r", "\n")) or value.lstrip().startswith(("=", "+", "-", "@"))
+                ):
+                    record[column] = "'" + value
+            writer.writerow(record)
+    return output.getvalue()
 
 def week(address, client=None):
     c=client or Client(); end=datetime.now(timezone.utc).replace(second=0,microsecond=0)
@@ -68,11 +121,32 @@ def week(address, client=None):
         "tools_called":c.calls,"attribution":"Data by CoinGecko API",
         "disclaimer":"Check-up labels are Weekbook's own rules, not CoinGecko fields or ratings. Not financial advice. Read-only; Weekbook never asks you to connect or sign anything."}
 
+def offline_demo():
+    snapshot = json.loads((ROOT / "fixtures/sample_week.json").read_text())
+    end = datetime.fromisoformat(snapshot["window"]["end"])
+    return {"product": "Weekbook", "demo": True, "address": snapshot["address"],
+            "as_of": snapshot["window"]["end"], **build(snapshot, now=end),
+            "snapshot_sha256": snapshot_hash(snapshot), "tools_called": [],
+            "attribution": "Synthetic replay; production data by CoinGecko API"}
+
+
+def demo_csv(report):
+    buf = io.StringIO(newline="")
+    writer = csv.writer(buf)
+    writer.writerow(("dataset", "window_start_utc", "window_end_utc", "metric", "value", "source_field"))
+    for name, metric in sorted(report["metrics"].items()):
+        writer.writerow(("synthetic", report["window"]["start"], report["window"]["end"],
+                         name, metric["value"], metric["field"]))
+    return buf.getvalue()
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self,*a): pass
-    def send_body(self,code,body,ctype="application/json"):
-        b=body if isinstance(body,bytes) else body.encode()
+    def send_body(self,code,body,ctype="application/json",*,filename=None):
+        b=body if isinstance(body,bytes) else body.encode("utf-8")
         self.send_response(code); self.send_header("Content-Type",ctype+"; charset=utf-8")
+        if filename:
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
         self.send_header("Content-Length",str(len(b))); self.send_header("X-Content-Type-Options","nosniff")
         self.end_headers(); self.wfile.write(b)
     def json(self,code,obj): self.send_body(code,json.dumps(obj))
@@ -95,14 +169,24 @@ class H(BaseHTTPRequestHandler):
             if u.path=="/api/health":
                 return self.json(200,{"ok":True,"product":"Weekbook","rules_version":RULES_VERSION,
                     "coingecko_key_configured":bool(os.environ.get("COINGECKO_API_KEY")),"time":now_iso()})
-            if u.path=="/api/week":
+            if u.path=="/api/demo":
+                return self.json(200, offline_demo())
+            if u.path=="/api/demo.csv":
+                return self.send_body(200, demo_csv(offline_demo()), "text/csv", filename="weekbook-synthetic.csv")
+            if u.path in ("/api/week", "/api/week.csv"):
                 a=(parse_qs(u.query).get("address") or [""])[0].strip()
                 if a.lower().startswith("0x"):
                     return self.json(400,{"error":"That looks like an Ethereum address (starts with 0x). Weekbook reads Solana wallets only."})
                 if not is_address(a):
                     return self.json(400,{"error":"That doesn't look like a complete Solana address. Check that you copied the whole address with no extra words or spaces."})
                 if not self.rate_ok(): return self.json(429,{"error":"A lot of people are checking their week right now. Wait a few minutes and try again."})
-                v,hit=self.cached("w:"+a,lambda:week(a)); return self.json(200,{**v,"cached":hit})
+                report, hit = self.cached("w:"+a, lambda: week(a))
+                if u.path == "/api/week.csv":
+                    return self.send_body(
+                        200, records_csv(report), "text/csv", filename=f"weekbook-{a}-records.csv"
+                    )
+                public_report = {key: value for key, value in report.items() if key != "all_direct_transfers"}
+                return self.json(200, {**public_report, "cached": hit})
             return self.json(404,{"error":"not found"})
         except UpstreamError as e:
             return self.json(503 if e.status==503 else 429 if e.status==429 else 502,

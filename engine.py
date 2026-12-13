@@ -218,6 +218,6 @@ def build(snap, now=None):
         sentences=[s1,s2,s3]
     return {"rules_version":RULES_VERSION,"window":snap["window"],"hero":hero,"hero_sub":sub,
         "sentences":sentences,"metrics":metrics,"swaps":swap_rows,"swaps_truncated":trunc,
-        "transfers":shown,"transfers_hidden":hidden,"swap_transfers_removed":removed,
+        "transfers":shown,"all_direct_transfers":trows,"transfers_hidden":hidden,"swap_transfers_removed":removed,
         "holdings":holdings,"holdings_usd":round(total,2),"dust_holdings":len(dust),
         "checkups":checkups,"smaller_tokens_bought":len(buys),"all_time_pnl":alltime,"gaps":gaps}

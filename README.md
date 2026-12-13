@@ -1,5 +1,17 @@
 # Weekbook — Your Solana week, in plain English
 
+## Judge quick start (synthetic; no API key)
+
+```sh
+python3 -m unittest discover -s tests -v
+PORT=8404 python3 app.py
+```
+
+Open http://127.0.0.1:8404/?fixture=1 for a frozen offline example. Data shown
+there is synthetic and does not demonstrate live provider access.
+`/api/demo.csv` downloads synthetic summary metrics without a wallet or API key. `/api/week.csv?address=<solana-address>` remains the live per-record export (swaps and direct transfers), alongside `/api/week`. Neither route substitutes the other on failure.
+
+
 **Live demo: https://weekbook.162-35-56-112.sslip.io**
 
 Paste any Solana wallet address (no login, no wallet connection, nothing to sign) and get a clear 7-day recap a newcomer can actually read:
@@ -9,7 +21,7 @@ Paste any Solana wallet address (no login, no wallet connection, nothing to sign
 - **Money sent & received** — direct transfers only; movements sharing a transaction with a swap are removed so nothing is counted twice, and the bundled-payment caveat is stated
 - **A quick check-up on smaller coins you bought** — up to your 5 biggest smaller-token buys: ease of selling, who holds it, creator controls, how new it is
 - **What you hold now**, **all-time profit & loss (clearly labelled NOT THIS WEEK)**, and **what we couldn't check**
-- Per-number provenance (CoinGecko endpoint, field, fetch time), a snapshot SHA-256 fingerprint, share link, Markdown/JSON download, and print/PDF
+- Per-number provenance (CoinGecko endpoint, field, fetch time), a snapshot SHA-256 fingerprint, share link, records CSV, Markdown/JSON download, and print/PDF
 
 ![Active week](docs/screenshots/01-active-week.png)
 ![Home](docs/screenshots/02-home.png)
@@ -27,6 +39,29 @@ python3 -m unittest discover -s tests -v   # offline tests, no key needed
 ```
 
 The API key is read only from the server-side `COINGECKO_API_KEY` environment variable, sent only as the `x-cg-pro-api-key` header, and never logged, returned, or shipped to the browser. Responses are cached for 5 minutes and rate-limited per IP. Upstream failures are returned loudly — sample data is never substituted for live data.
+
+The suite has 19 offline tests, including CSV download and validation using mocked reports.
+
+## Weekbook API
+
+| Endpoint | Response |
+|---|---|
+| `GET /api/health` | Health, rules version, and whether a CoinGecko key is configured |
+| `GET /api/week?address=<solana-address>` | Rolling 7-day report as JSON |
+| `GET /api/week.csv?address=<solana-address>` | UTF-8 transaction records download (`weekbook-<solana-address>-records.csv`) |
+
+Both report endpoints share address validation, the per-IP limit, and the report cache. An invalid address returns HTTP 400 with a JSON error. A week with zero records returns HTTP 200 with just the CSV header.
+
+## Records CSV
+
+Choose **Download records CSV** in the report to get records for your accountant or tax software. This is not tax advice. The export provides transaction data without calculating cost basis, gains, fees, or tax treatment.
+
+The CSV uses the report's rolling 7-day UTC window. It includes each reported swap leg and each loaded direct transfer, including small and unpriced transfers hidden in the dashboard. A routed swap can produce multiple rows with the same transaction hash. Transfers sharing a hash with a loaded swap are excluded, including any separate payments bundled in that transaction. The report's pagination limits apply to the export.
+
+- **Swap `valuation_basis`** is `CoinGecko-reported trade USD`, the trade leg's `volume_in_usd`.
+- **Transfer `valuation_basis`** is `Today's token price`. Its USD value is the amount multiplied by the current token price used when Weekbook generated the report.
+
+Unavailable values and fields that don't apply are empty. Symbol columns use report labels, which can be shortened mints when the symbol is unavailable. Text that resembles a spreadsheet formula is prefixed with an apostrophe.
 
 ## How CoinGecko API is used
 
