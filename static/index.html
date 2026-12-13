@@ -43,7 +43,7 @@ a{color:var(--acc)}@media(max-width:640px){.wrap{padding:16px 16px 48px}h1{font-
 <p class="mut" style="margin-top:18px">Or preview a public example wallet (recent traders in trending Solana pools, found via CoinGecko on Dec 11, 2026 — live data, so their weeks keep changing):</p>
 <button class="ghost ex" data-a="J8DF274FN8GHueeaYAAkU4Nk8awP4ZJeVozsJH7ATLxs">Active week example</button>
 <button class="ghost ex" data-a="3eaGDGV3BAMPB6ugruzMgjz8eH5jXrbGkskRHCEfVhwW">Busy trader example</button>
-</div><div id="msg"></div></section>
+</div><div class="card"><b>Synthetic offline example</b><p>No wallet or key needed. Not a real wallet report.</p><button id="demo" class="ghost">Open sample week</button> <a href="/api/demo.csv" download="weekbook-synthetic.csv">Download sample CSV</a></div><div id="msg"></div></section>
 <section id="report"></section></main>
 <footer>Every number links to its exact source and timestamp. Data by <a href="https://www.coingecko.com/en/api">CoinGecko API</a>. Check-up labels are Weekbook's own rules, not CoinGecko fields. Not financial advice.</footer>
 </div><script>
@@ -52,23 +52,26 @@ const money=v=>v==null?"—":(v<0?"-":"")+"$"+Math.abs(v).toLocaleString("en-US"
 const num=v=>v==null?"?":Number(v).toLocaleString("en-US",{maximumFractionDigits:Math.abs(v)>=1000?0:Math.abs(v)>=1?3:6});
 const day=s=>s?new Date(s).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"}):"";
 const short=a=>a&&a.length>10?a.slice(0,4)+"…"+a.slice(-4):a;
-let R=null,showAll={};
-async function load(a){
+let R=null,showAll={},runId=0;
+async function load(a,demo=false){
+ const run=++runId;
  $("#msg").innerHTML="";$("#report").innerHTML='<div class="card"><b>Reading this week…</b><p class="mut">Reading swaps, removing swap duplicates from transfers, looking up holdings, and running the smaller-coin check-up. Busy wallets take a little longer.</p></div>';
- try{const r=await fetch("/api/week?address="+encodeURIComponent(a));const d=await r.json();
+ try{const r=await fetch(demo?"/api/demo":"/api/week?address="+encodeURIComponent(a));const d=await r.json();if(run!==runId)return;
   if(!r.ok)throw new Error(d.error||"Something went wrong");R=d;showAll={};
-  history.replaceState(null,"","/?a="+encodeURIComponent(a));render();
- }catch(e){$("#report").innerHTML='<div class="err"><b>'+esc(e.message)+'</b><p class="mut">Your wallet is fine. Check the address, or try again in a moment.</p></div>'}}
+  history.replaceState(null,"",demo?"/?fixture=1":"/?a="+encodeURIComponent(a));render();
+ }catch(e){if(run!==runId)return;$("#report").innerHTML='<div class="err"><b>'+esc(e.message)+'</b><p class="mut">Your wallet is fine. Check the address, or try again in a moment.</p></div>'}}
 function rows(list,key,fn){const n=showAll[key]?list.length:6;let h=list.slice(0,n).map(fn).join("");
  if(list.length>6)h+='<button class="ghost noprint" onclick="showAll.'+key+'=!showAll.'+key+';render()">'+(showAll[key]?"Show fewer":"Show all "+list.length)+"</button>";return h}
 function render(){const d=R,m=d.metrics;
- const swap=r=>'<div class="row"><div><b>'+esc(num(r.from_amount))+" "+esc(r.from_symbol)+" → "+esc(num(r.to_amount))+" "+esc(r.to_symbol)+'</b><div class="mut">'+esc(r.dex||"")+' · <a target="_blank" rel="noopener" href="https://solscan.io/tx/'+esc(r.tx_hash)+'">Receipt ↗</a></div></div><div class="r"><b>'+money(r.usd)+'</b><div class="mut">'+day(r.time)+"</div></div></div>";
- const tr=r=>'<div class="row"><div><span class="tag '+(r.direction=="in"?"typical":"unknown")+'">'+(r.direction=="in"?"In":"Out")+"</span> <b>"+esc(num(r.amount))+" "+esc(r.symbol)+'</b><div class="mut">'+(r.direction=="in"?"from ":"to ")+esc(short(r.counterparty))+' · <a target="_blank" rel="noopener" href="https://solscan.io/tx/'+esc(r.tx_hash)+'">Receipt ↗</a></div></div><div class="r"><b>'+money(r.usd_at_todays_price)+'</b><div class="mut">'+day(r.time)+"</div></div></div>";
+ const receipt=r=>d.demo?"synthetic receipt":'<a target="_blank" rel="noopener" href="https://solscan.io/tx/'+encodeURIComponent(r.tx_hash)+'">Receipt ↗</a>';
+ const swap=r=>'<div class="row"><div><b>'+esc(num(r.from_amount))+" "+esc(r.from_symbol)+" → "+esc(num(r.to_amount))+" "+esc(r.to_symbol)+'</b><div class="mut">'+esc(r.dex||"")+' · '+receipt(r)+'</div></div><div class="r"><b>'+money(r.usd)+'</b><div class="mut">'+day(r.time)+"</div></div></div>";
+ const tr=r=>'<div class="row"><div><span class="tag '+(r.direction=="in"?"typical":"unknown")+'">'+(r.direction=="in"?"In":"Out")+"</span> <b>"+esc(num(r.amount))+" "+esc(r.symbol)+'</b><div class="mut">'+(r.direction=="in"?"from ":"to ")+esc(short(r.counterparty))+' · '+receipt(r)+'</div></div><div class="r"><b>'+money(r.usd_at_todays_price)+'</b><div class="mut">'+day(r.time)+"</div></div></div>";
  const hold=h=>'<div class="row"><div><b>'+esc(h.symbol)+'</b> <span class="mut">'+esc(h.name||"")+'</span><div class="mut">'+esc(num(h.amount))+" coins"+(h.h24_change_pct==null?"":" · "+(h.h24_change_pct>=0?"+":"")+h.h24_change_pct.toFixed(1)+"% in 24h")+'</div></div><div class="r"><b>'+(h.usd==null?"no known price":money(h.usd))+'</b><div class="mut">'+(d.holdings_usd&&h.usd?(h.usd/d.holdings_usd*100).toFixed(0)+"% of wallet":"")+"</div></div></div>";
  const cu=c=>'<div class="subcard"><div class="check"><div><b>'+esc(c.symbol)+'</b> <span class="mut">'+esc(c.name||"")+'</span><div class="mut">Bought '+money(c.bought_usd)+" across "+c.buy_swaps+' swap(s) this week</div></div><span class="tag '+c.tier+'">'+esc(c.overall)+"</span></div>"+
   c.checks.map(k=>'<div class="check"><span>'+esc(k.check)+'</span><span><span class="tag '+k.tier+'">'+esc(k.label)+'</span> <span class="mut">'+esc(k.detail)+"</span></span></div>").join("")+
   "<p>"+esc(c.takeaway)+'</p><details><summary>See exact numbers &amp; where they came from</summary><table>'+c.checks.map(k=>"<tr><td>"+esc(k.check)+"</td><td>"+esc(k.value)+'</td><td class="mono">'+esc(k.endpoint)+"<br>"+esc(k.field)+"<br>"+esc(k.fetched_at)+"</td></tr>").join("")+'</table><p class="mut">'+esc(c.note)+" Mint: <span class=mono>"+esc(c.mint)+"</span></p></details></div>";
  $("#report").innerHTML=
+ (d.demo?'<div class="card"><b>SYNTHETIC OFFLINE EXAMPLE</b> · not a real wallet report.</div>':"")+
  '<div class="hero"><div class="over">Your 7-day Weekbook · '+day(d.window.start)+" – "+day(d.window.end)+' (UTC)</div><div class="big">'+esc(d.hero)+'</div><div class="mut">'+esc(d.hero_sub)+" · "+esc(short(d.address))+'</div><p class="story">'+d.sentences.map(esc).join(" ")+"</p>"+
  '<span class="chip"><small>Swapped</small><b>'+(m.swap_usd.value==null?m.swap_count.value+" swaps":money(m.swap_usd.value))+'</b></span><span class="chip"><small>Direct transfers</small><b>'+m.direct_transfers_shown.value+'</b></span><span class="chip"><small>Holdings now</small><b>'+money(d.holdings_usd)+"</b></span>"+
  (d.swaps_truncated?'<p class="tag caution" style="display:block;padding:10px 14px;border-radius:12px">Showing the most recent swaps we loaded — this wallet swapped more than that, so totals say “at least”.</p>':"")+"</div>"+
@@ -83,21 +86,35 @@ function render(){const d=R,m=d.metrics;
  '<div class="card"><div class="over">Transparency &amp; limits</div><h2>What we couldn\'t check</h2><ul>'+d.gaps.map(g=>"<li>"+esc(g)+"</li>").join("")+"</ul>"+
  '<details><summary>Where every number came from</summary><table><tr><th>Number</th><th>Value</th><th>CoinGecko endpoint · field · fetched</th></tr>'+
  Object.entries(m).map(([k,v])=>"<tr><td>"+esc(k)+"</td><td>"+esc(v.value)+'</td><td class="mono">'+esc(v.endpoint)+"<br>"+esc(v.field)+(v.formula?"<br>"+esc(v.formula):"")+"<br>"+esc(v.fetched_at)+"</td></tr>").join("")+"</table></details></div>"+
- '<div class="card"><div class="over">Verifiable snapshot</div><p class="mono">SHA-256 '+esc(d.snapshot_sha256)+'</p><p class="mut">A fingerprint of the exact data behind this report. Generated '+esc(d.as_of)+' · Data by CoinGecko API · '+esc(d.rules_version)+'</p><div class="noprint"><button class="ghost" id="copy">Copy share link</button> <button class="ghost" id="md">Download Markdown</button> <button class="ghost" id="js">Download JSON</button> <button class="ghost" onclick="window.print()">Print / PDF</button></div><p class="mut">Anyone with the share link can view this wallet\'s public Solana history. The link always shows the latest 7 days.</p></div>';
+ '<div class="card"><div class="over">Verifiable snapshot</div><p class="mono">SHA-256 '+esc(d.snapshot_sha256)+'</p><p class="mut">A fingerprint of the exact data behind this report. Generated '+esc(d.as_of)+' · '+(d.demo?"Synthetic replay":"Data by CoinGecko API")+' · '+esc(d.rules_version)+'</p>'+
+ '<div class="noprint"><button class="ghost" id="copy">Copy share link</button> <button class="ghost" id="md">Download Markdown</button> <button class="ghost" id="js">Download JSON</button> '+(d.demo?'<a href="/api/demo.csv" download="weekbook-synthetic.csv">Download sample CSV</a>':'<button class="ghost" id="csv" aria-describedby="csv-note">Download records CSV</button>')+' <button class="ghost" onclick="window.print()">Print / PDF</button>'+
+ ''+(d.demo?'<p class="mut">Sample CSV contains synthetic summary metrics, not wallet records.</p>':'<p class="mut" id="csv-note">Records for your accountant or tax software. Not tax advice. No cost basis or gains are calculated. Transfer USD values use today’s prices.</p>')+'<p class="mut" id="csv-error" role="alert" hidden></p></div>'+
+ ''+(d.demo?'<p class="mut">This share link reopens a fixed synthetic example.</p>':'<p class="mut">Anyone with the share link can view this wallet\'s public Solana history. The link always shows the latest 7 days.</p>')+'</div>';
  $("#copy").onclick=async e=>{await navigator.clipboard.writeText(location.href);e.target.textContent="Link copied"};
  $("#js").onclick=()=>dl(JSON.stringify(d,null,2),"weekbook-"+short(d.address)+".json","application/json");
  $("#md").onclick=()=>dl(markdown(d),"weekbook-"+short(d.address)+".md","text/markdown");
+ if(!d.demo)$("#csv").onclick=async e=>{
+  const button=e.currentTarget,status=$("#csv-error");
+  button.disabled=true;status.hidden=true;
+  try{
+   const response=await fetch("/api/week.csv?address="+encodeURIComponent(d.address));
+   if(!response.ok)throw new Error((await response.json()).error||"Could not download records CSV.");
+   dl(await response.text(),"weekbook-"+d.address+"-records.csv","text/csv;charset=utf-8");
+  }catch(error){status.textContent=error.message;status.hidden=false}
+  finally{button.disabled=false}
+ };
  window.scrollTo({top:$("#report").offsetTop-10,behavior:"smooth"})}
 function dl(s,n,t){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([s],{type:t}));a.download=n;a.click()}
-function markdown(d){return "# Weekbook — 7-Day Solana Summary\n\nWallet: `"+d.address+"`  \nWindow (UTC): "+d.window.start+" to "+d.window.end+"  \nSnapshot SHA-256: `"+d.snapshot_sha256+"`\n\n## Your week in 3 sentences\n\n"+d.sentences.join(" ")+
+function markdown(d){return "# Weekbook — 7-Day Solana Summary\n\n"+(d.demo?"Synthetic example — not a real wallet or market report.\n\n":"")+"Wallet: `"+d.address+"`  \nWindow (UTC): "+d.window.start+" to "+d.window.end+"  \nSnapshot SHA-256: `"+d.snapshot_sha256+"`\n\n## Your week in 3 sentences\n\n"+d.sentences.join(" ")+
 "\n\n## What you swapped\n\n"+(d.swaps.map(r=>"- "+r.time+" — "+num(r.from_amount)+" "+r.from_symbol+" → "+num(r.to_amount)+" "+r.to_symbol+" ("+money(r.usd)+", "+(r.dex||"")+") tx `"+r.tx_hash+"`").join("\n")||"None.")+
 "\n\n## Money sent & received (swap duplicates removed; today's prices)\n\n"+(d.transfers.map(r=>"- "+r.time+" — "+r.direction+" "+num(r.amount)+" "+r.symbol+" ("+money(r.usd_at_todays_price)+")").join("\n")||"None.")+
 "\n\n## Check-up on smaller buys (Weekbook's own labels, not CoinGecko fields)\n\n"+(d.checkups.map(c=>"- **"+c.symbol+"** — "+c.overall+". "+c.checks.map(k=>k.check+": "+k.label+" ("+k.detail+")").join("; ")).join("\n")||"None.")+
 "\n\n## What you hold now\n\n"+d.holdings.map(h=>"- "+h.symbol+": "+num(h.amount)+" ("+(h.usd==null?"no known price":money(h.usd))+")").join("\n")+
 "\n\n## All-time profit & loss (NOT this week)\n\nLocked in: "+money(d.all_time_pnl.realized_usd)+" · On paper: "+money(d.all_time_pnl.unrealized_usd)+"\n\n## What we couldn't check\n\n"+d.gaps.map(g=>"- "+g).join("\n")+
-"\n\n## Provenance\n\n| Number | Value | Endpoint | Field | Fetched |\n|---|---|---|---|---|\n"+Object.entries(d.metrics).map(([k,v])=>"| "+k+" | "+v.value+" | `"+v.endpoint+"` | `"+v.field+"` | "+v.fetched_at+" |").join("\n")+"\n\nData by CoinGecko API. Not financial advice.\n"}
+"\n\n## Provenance\n\n| Number | Value | Endpoint | Field | Fetched |\n|---|---|---|---|---|\n"+Object.entries(d.metrics).map(([k,v])=>"| "+k+" | "+v.value+" | `"+v.endpoint+"` | `"+v.field+"` | "+v.fetched_at+" |").join("\n")+"\n\n"+(d.demo?"Synthetic fixture; no upstream calls.":"Data by CoinGecko API.")+" Not financial advice.\n"}
 $("#go").onclick=()=>{const a=$("#addr").value.trim();if(!a){$("#msg").innerHTML='<div class="err">Paste a Solana wallet address above, or tap one of the example wallets.</div>';return}load(a)};
 $("#addr").addEventListener("keydown",e=>{if(e.key=="Enter")$("#go").click()});
 document.querySelectorAll(".ex").forEach(b=>b.onclick=()=>{$("#addr").value=b.dataset.a;load(b.dataset.a)});
-const q=new URLSearchParams(location.search).get("a");if(q){$("#addr").value=q;load(q)}
+$("#demo").onclick=()=>load("",true);
+const params=new URLSearchParams(location.search),q=params.get("a");if(params.get("fixture")==="1")load("",true);else if(q){$("#addr").value=q;load(q)}
 </script></body></html>
