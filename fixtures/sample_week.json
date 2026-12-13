@@ -1,0 +1,70 @@
+{
+  "address": "synthetic-wallet",
+  "window": {
+    "start": "2026-12-04T06:00:00Z",
+    "end": "2026-12-11T06:00:00Z",
+    "days": 7,
+    "timezone": "UTC"
+  },
+  "endpoints": {
+    "trades": "synthetic:trades",
+    "transfers": "synthetic:transfers",
+    "balances": "synthetic:balances",
+    "pnl": "synthetic:pnl"
+  },
+  "fetched": {
+    "trades": "2026-12-11T06:00:00Z",
+    "transfers": "2026-12-11T06:00:00Z",
+    "balances": "2026-12-11T06:00:00Z",
+    "pnl": "2026-12-11T06:00:00Z"
+  },
+  "trades": [
+    {
+      "block_timestamp": "2026-12-10T00:00:00Z",
+      "tx_hash": "fixture-swap-001",
+      "kind": "buy",
+      "pool_dex": "pumpswap",
+      "from_token_address": "So11111111111111111111111111111111111111112",
+      "to_token_address": "7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump",
+      "from_token_amount": "2",
+      "to_token_amount": "1000",
+      "volume_in_usd": "120"
+    }
+  ],
+  "transfers": [
+    {
+      "block_timestamp": "2026-12-10T01:00:00Z",
+      "tx_hash": "fixture-transfer-001",
+      "direction": "in",
+      "token_address": "7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump",
+      "amount": "1000",
+      "symbol": "MEME"
+    }
+  ],
+  "balances": {
+    "total_value_usd": "100",
+    "balances": [
+      {
+        "symbol": "SOL",
+        "address": "So11111111111111111111111111111111111111112",
+        "balance": "2",
+        "value_usd": "100"
+      }
+    ]
+  },
+  "pnl": {
+    "total_realized_pnl_usd": "35"
+  },
+  "token_meta": {
+    "7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump": {
+      "symbol": "MEME",
+      "name": "Meme",
+      "price_usd": "0.01",
+      "total_reserve_in_usd": "10000"
+    }
+  },
+  "checkups": {},
+  "gaps": [
+    "Synthetic dataset: no calls to CoinGecko or Solana; all amounts and events are examples."
+  ]
+}
