@@ -1,120 +1,614 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
 <title>Weekbook — Your Solana week, in plain English</title>
 <style>
-:root{--bg:#FAF8F5;--card:#fff;--sub:#F3EFE9;--all:#F4F5F8;--bd:#E7E0D6;--ink:#1C1917;--ink2:#57534E;--mut:#78716C;--acc:#C24625;--acch:#A93B1D}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;font-size:15px;line-height:1.55}
-.wrap{max-width:720px;margin:0 auto;padding:24px 24px 64px}header{display:flex;justify-content:space-between;align-items:center;padding:8px 0 28px}
-.logo{font-weight:800;font-size:20px;letter-spacing:-.02em}.logo span{color:var(--acc)}
-.pill{font-size:12px;font-weight:650;color:var(--ink2);background:var(--sub);border:1px solid var(--bd);border-radius:999px;padding:5px 12px}
-.over{font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
-h1{font-size:36px;line-height:1.12;letter-spacing:-.03em;margin:10px 0 12px}h2{font-size:18px;margin:4px 0 8px;letter-spacing:-.01em}
-.lede{color:var(--ink2);font-size:17px;max-width:560px}.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:24px;margin:24px 0;box-shadow:0 1px 2px rgba(28,25,23,.04),0 8px 24px rgba(28,25,23,.03)}
-.hero{background:linear-gradient(135deg,#FFF2E6,#FFE2CA 55%,#FFD4BC);border-radius:24px;padding:28px;border:1px solid #F3D9C4}
-.big{font-size:48px;font-weight:800;letter-spacing:-.03em;line-height:1.08;margin:8px 0 2px}
-.story{font-size:19px;line-height:1.55;font-weight:500;margin:16px 0}
-label{font-weight:650;font-size:13px}input{width:100%;padding:14px 16px;font-size:15px;border:1px solid #D5CBBF;border-radius:12px;background:#fff;margin:6px 0 12px;font-family:ui-monospace,Menlo,monospace}
-button{background:var(--acc);color:#fff;border:0;border-radius:12px;padding:13px 20px;font-size:15px;font-weight:700;cursor:pointer}button:hover{background:var(--acch)}
-button.ghost{background:#fff;color:var(--ink);border:1px solid #D5CBBF;font-weight:650;padding:9px 14px;font-size:13px}
-.chip{display:inline-block;background:rgba(255,255,255,.78);border-radius:12px;padding:10px 14px;margin:0 8px 8px 0}.chip b{display:block;font-size:17px}.chip small{color:var(--ink2)}
-.row{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--bd);font-variant-numeric:tabular-nums}.row:first-of-type{border-top:0}
-.r{text-align:right;flex-shrink:0}.mut{color:var(--mut);font-size:13px}.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all}
-.tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}
-.typical{background:#E8F5EE;color:#19613D}.caution{background:#FEF3DC;color:#854D0E}.headsup{background:#FDECE8;color:#9E2A1C}.unknown{background:#EFECE7;color:#44403C}
-.subcard{background:var(--sub);border:1px solid var(--bd);border-radius:12px;padding:16px;margin:12px 0}
-.check{display:flex;justify-content:space-between;gap:12px;padding:7px 0;flex-wrap:wrap}
-details{margin-top:10px}summary{cursor:pointer;color:var(--ink2);font-size:13px;font-weight:650}
-table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:6px 4px;border-top:1px solid var(--bd);text-align:left;vertical-align:top;word-break:break-all}
-.alltime{background:var(--all);border-color:#D8DDE6}.badge{background:#E4E8F0;color:#334155}
-.err{background:#FDECE8;border:1px solid #F7C6BB;color:#9E2A1C;border-radius:12px;padding:16px;margin:16px 0}
-.ex{margin:6px 6px 0 0}footer{color:var(--mut);font-size:13px;text-align:center;margin-top:36px}
-a{color:var(--acc)}@media(max-width:640px){.wrap{padding:16px 16px 48px}h1{font-size:28px}.big{font-size:36px}.card,.hero{padding:18px}}
-@media print{body{background:#fff}.noprint{display:none!important}.card,.hero{box-shadow:none;break-inside:avoid;border:1pt solid #D5CBBF}@page{margin:14mm}}
-</style></head><body><div class="wrap">
-<header><div class="logo">Week<span>book</span></div><div class="pill">Solana · Read-only</div></header>
-<main id="main">
-<section id="landing"><div class="over">7-day wallet summary</div>
-<h1>Your Solana week, in plain English.</h1>
-<p class="lede">Paste any Solana wallet address to get a clear 7-day recap — what you swapped, money sent and received, what you hold now, and a friendly check-up on any smaller coins you bought.</p>
-<div class="card"><label for="addr">Solana wallet address</label>
-<input id="addr" placeholder="Paste a Solana address" autocomplete="off" spellcheck="false">
-<button id="go">Read my week</button>
-<p class="mut">No login. Never asks to connect or sign anything. Only reads public Solana history.</p>
-<details><summary>Where do I find my address?</summary><p class="mut">Open Phantom, Solflare, or Backpack → tap your wallet name or “Receive” → copy your Solana address (32–44 letters and numbers, never starts with 0x). Sharing an address only lets people see public activity; it cannot move your funds.</p></details>
-<p class="mut" style="margin-top:18px">Or preview a public example wallet (recent traders in trending Solana pools, found via CoinGecko on Dec 11, 2026 — live data, so their weeks keep changing):</p>
-<button class="ghost ex" data-a="J8DF274FN8GHueeaYAAkU4Nk8awP4ZJeVozsJH7ATLxs">Active week example</button>
-<button class="ghost ex" data-a="3eaGDGV3BAMPB6ugruzMgjz8eH5jXrbGkskRHCEfVhwW">Busy trader example</button>
-</div><div class="card"><b>Synthetic offline example</b><p>No wallet or key needed. Not a real wallet report.</p><button id="demo" class="ghost">Open sample week</button> <a href="/api/demo.csv" download="weekbook-synthetic.csv">Download sample CSV</a></div><div id="msg"></div></section>
-<section id="report"></section></main>
-<footer>Every number links to its exact source and timestamp. Data by <a href="https://www.coingecko.com/en/api">CoinGecko API</a>. Check-up labels are Weekbook's own rules, not CoinGecko fields. Not financial advice.</footer>
-</div><script>
-const $=s=>document.querySelector(s), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const money=v=>v==null?"—":(v<0?"-":"")+"$"+Math.abs(v).toLocaleString("en-US",{maximumFractionDigits:Math.abs(v)>=100?0:2,minimumFractionDigits:Math.abs(v)>=100?0:2});
-const num=v=>v==null?"?":Number(v).toLocaleString("en-US",{maximumFractionDigits:Math.abs(v)>=1000?0:Math.abs(v)>=1?3:6});
-const day=s=>s?new Date(s).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"}):"";
-const short=a=>a&&a.length>10?a.slice(0,4)+"…"+a.slice(-4):a;
-let R=null,showAll={},runId=0;
-async function load(a,demo=false){
- const run=++runId;
- $("#msg").innerHTML="";$("#report").innerHTML='<div class="card"><b>Reading this week…</b><p class="mut">Reading swaps, removing swap duplicates from transfers, looking up holdings, and running the smaller-coin check-up. Busy wallets take a little longer.</p></div>';
- try{const r=await fetch(demo?"/api/demo":"/api/week?address="+encodeURIComponent(a));const d=await r.json();if(run!==runId)return;
-  if(!r.ok)throw new Error(d.error||"Something went wrong");R=d;showAll={};
-  history.replaceState(null,"",demo?"/?fixture=1":"/?a="+encodeURIComponent(a));render();
- }catch(e){if(run!==runId)return;$("#report").innerHTML='<div class="err"><b>'+esc(e.message)+'</b><p class="mut">Your wallet is fine. Check the address, or try again in a moment.</p></div>'}}
-function rows(list,key,fn){const n=showAll[key]?list.length:6;let h=list.slice(0,n).map(fn).join("");
- if(list.length>6)h+='<button class="ghost noprint" onclick="showAll.'+key+'=!showAll.'+key+';render()">'+(showAll[key]?"Show fewer":"Show all "+list.length)+"</button>";return h}
-function render(){const d=R,m=d.metrics;
- const receipt=r=>d.demo?"synthetic receipt":'<a target="_blank" rel="noopener" href="https://solscan.io/tx/'+encodeURIComponent(r.tx_hash)+'">Receipt ↗</a>';
- const swap=r=>'<div class="row"><div><b>'+esc(num(r.from_amount))+" "+esc(r.from_symbol)+" → "+esc(num(r.to_amount))+" "+esc(r.to_symbol)+'</b><div class="mut">'+esc(r.dex||"")+' · '+receipt(r)+'</div></div><div class="r"><b>'+money(r.usd)+'</b><div class="mut">'+day(r.time)+"</div></div></div>";
- const tr=r=>'<div class="row"><div><span class="tag '+(r.direction=="in"?"typical":"unknown")+'">'+(r.direction=="in"?"In":"Out")+"</span> <b>"+esc(num(r.amount))+" "+esc(r.symbol)+'</b><div class="mut">'+(r.direction=="in"?"from ":"to ")+esc(short(r.counterparty))+' · '+receipt(r)+'</div></div><div class="r"><b>'+money(r.usd_at_todays_price)+'</b><div class="mut">'+day(r.time)+"</div></div></div>";
- const hold=h=>'<div class="row"><div><b>'+esc(h.symbol)+'</b> <span class="mut">'+esc(h.name||"")+'</span><div class="mut">'+esc(num(h.amount))+" coins"+(h.h24_change_pct==null?"":" · "+(h.h24_change_pct>=0?"+":"")+h.h24_change_pct.toFixed(1)+"% in 24h")+'</div></div><div class="r"><b>'+(h.usd==null?"no known price":money(h.usd))+'</b><div class="mut">'+(d.holdings_usd&&h.usd?(h.usd/d.holdings_usd*100).toFixed(0)+"% of wallet":"")+"</div></div></div>";
- const cu=c=>'<div class="subcard"><div class="check"><div><b>'+esc(c.symbol)+'</b> <span class="mut">'+esc(c.name||"")+'</span><div class="mut">Bought '+money(c.bought_usd)+" across "+c.buy_swaps+' swap(s) this week</div></div><span class="tag '+c.tier+'">'+esc(c.overall)+"</span></div>"+
-  c.checks.map(k=>'<div class="check"><span>'+esc(k.check)+'</span><span><span class="tag '+k.tier+'">'+esc(k.label)+'</span> <span class="mut">'+esc(k.detail)+"</span></span></div>").join("")+
-  "<p>"+esc(c.takeaway)+'</p><details><summary>See exact numbers &amp; where they came from</summary><table>'+c.checks.map(k=>"<tr><td>"+esc(k.check)+"</td><td>"+esc(k.value)+'</td><td class="mono">'+esc(k.endpoint)+"<br>"+esc(k.field)+"<br>"+esc(k.fetched_at)+"</td></tr>").join("")+'</table><p class="mut">'+esc(c.note)+" Mint: <span class=mono>"+esc(c.mint)+"</span></p></details></div>";
- $("#report").innerHTML=
- (d.demo?'<div class="card"><b>SYNTHETIC OFFLINE EXAMPLE</b> · not a real wallet report.</div>':"")+
- '<div class="hero"><div class="over">Your 7-day Weekbook · '+day(d.window.start)+" – "+day(d.window.end)+' (UTC)</div><div class="big">'+esc(d.hero)+'</div><div class="mut">'+esc(d.hero_sub)+" · "+esc(short(d.address))+'</div><p class="story">'+d.sentences.map(esc).join(" ")+"</p>"+
- '<span class="chip"><small>Swapped</small><b>'+(m.swap_usd.value==null?m.swap_count.value+" swaps":money(m.swap_usd.value))+'</b></span><span class="chip"><small>Direct transfers</small><b>'+m.direct_transfers_shown.value+'</b></span><span class="chip"><small>Holdings now</small><b>'+money(d.holdings_usd)+"</b></span>"+
- (d.swaps_truncated?'<p class="tag caution" style="display:block;padding:10px 14px;border-radius:12px">Showing the most recent swaps we loaded — this wallet swapped more than that, so totals say “at least”.</p>':"")+"</div>"+
- '<div class="card"><div class="over">Swaps · last 7 days</div><h2>What you swapped</h2>'+(d.swaps.length?rows(d.swaps,"s",swap):'<p class="mut">No swaps this week.</p>')+"</div>"+
- '<div class="card"><div class="over">Direct transfers · last 7 days</div><h2>Money sent &amp; received</h2><p class="mut">Direct transfers only — '+d.swap_transfers_removed+' movements that were part of a swap were removed so nothing is counted twice. Dollar values use today\'s prices.</p><p><span class="tag typical">Received '+money(m.received_usd_today.value)+'</span> <span class="tag unknown">Sent '+money(m.sent_usd_today.value)+"</span></p>"+
- (d.transfers.length?rows(d.transfers,"t",tr):'<p class="mut">No direct transfers worth $1 or more.</p>')+(d.transfers_hidden?'<p class="mut">'+d.transfers_hidden+" tiny or unpriced transfers hidden (often spam).</p>":"")+"</div>"+
- '<div class="card"><div class="over">New buy check-up · up to 5 tokens</div><h2>A quick check-up on smaller coins you bought</h2><p class="mut">Three simple checks — how easy they are to sell, how widely held they are, and whether the creator still holds special controls. Labels are Weekbook\'s own rules, not CoinGecko fields.</p>'+
- (d.checkups.length?d.checkups.map(cu).join(""):'<p class="mut">You didn\'t buy any smaller or newer tokens this week.</p>')+"</div>"+
- '<div class="card"><div class="over">Current snapshot</div><h2>What you hold now</h2><p><b>'+money(d.holdings_usd)+"</b> across "+d.holdings.length+" tokens"+(d.dust_holdings?' <span class="mut">('+d.dust_holdings+" under $1)</span>":"")+"</p>"+
- (d.holdings.length?rows(d.holdings,"h",hold):'<p class="mut">Nothing here yet.</p>')+"</div>"+
- '<div class="card alltime"><div class="over">Long-term context</div><h2>All-time profit &amp; loss <span class="tag badge">ALL-TIME · NOT THIS WEEK</span></h2><p class="mut">'+esc(d.all_time_pnl.note)+'</p><span class="chip"><small>Locked in (completed sells)</small><b>'+money(d.all_time_pnl.realized_usd)+'</b></span><span class="chip"><small>On paper (current holdings)</small><b>'+money(d.all_time_pnl.unrealized_usd)+"</b></span></div>"+
- '<div class="card"><div class="over">Transparency &amp; limits</div><h2>What we couldn\'t check</h2><ul>'+d.gaps.map(g=>"<li>"+esc(g)+"</li>").join("")+"</ul>"+
- '<details><summary>Where every number came from</summary><table><tr><th>Number</th><th>Value</th><th>CoinGecko endpoint · field · fetched</th></tr>'+
- Object.entries(m).map(([k,v])=>"<tr><td>"+esc(k)+"</td><td>"+esc(v.value)+'</td><td class="mono">'+esc(v.endpoint)+"<br>"+esc(v.field)+(v.formula?"<br>"+esc(v.formula):"")+"<br>"+esc(v.fetched_at)+"</td></tr>").join("")+"</table></details></div>"+
- '<div class="card"><div class="over">Verifiable snapshot</div><p class="mono">SHA-256 '+esc(d.snapshot_sha256)+'</p><p class="mut">A fingerprint of the exact data behind this report. Generated '+esc(d.as_of)+' · '+(d.demo?"Synthetic replay":"Data by CoinGecko API")+' · '+esc(d.rules_version)+'</p>'+
- '<div class="noprint"><button class="ghost" id="copy">Copy share link</button> <button class="ghost" id="md">Download Markdown</button> <button class="ghost" id="js">Download JSON</button> '+(d.demo?'<a href="/api/demo.csv" download="weekbook-synthetic.csv">Download sample CSV</a>':'<button class="ghost" id="csv" aria-describedby="csv-note">Download records CSV</button>')+' <button class="ghost" onclick="window.print()">Print / PDF</button>'+
- ''+(d.demo?'<p class="mut">Sample CSV contains synthetic summary metrics, not wallet records.</p>':'<p class="mut" id="csv-note">Records for your accountant or tax software. Not tax advice. No cost basis or gains are calculated. Transfer USD values use today’s prices.</p>')+'<p class="mut" id="csv-error" role="alert" hidden></p></div>'+
- ''+(d.demo?'<p class="mut">This share link reopens a fixed synthetic example.</p>':'<p class="mut">Anyone with the share link can view this wallet\'s public Solana history. The link always shows the latest 7 days.</p>')+'</div>';
- $("#copy").onclick=async e=>{await navigator.clipboard.writeText(location.href);e.target.textContent="Link copied"};
- $("#js").onclick=()=>dl(JSON.stringify(d,null,2),"weekbook-"+short(d.address)+".json","application/json");
- $("#md").onclick=()=>dl(markdown(d),"weekbook-"+short(d.address)+".md","text/markdown");
- if(!d.demo)$("#csv").onclick=async e=>{
-  const button=e.currentTarget,status=$("#csv-error");
-  button.disabled=true;status.hidden=true;
-  try{
-   const response=await fetch("/api/week.csv?address="+encodeURIComponent(d.address));
-   if(!response.ok)throw new Error((await response.json()).error||"Could not download records CSV.");
-   dl(await response.text(),"weekbook-"+d.address+"-records.csv","text/csv;charset=utf-8");
-  }catch(error){status.textContent=error.message;status.hidden=false}
-  finally{button.disabled=false}
- };
- window.scrollTo({top:$("#report").offsetTop-10,behavior:"smooth"})}
-function dl(s,n,t){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([s],{type:t}));a.download=n;a.click()}
-function markdown(d){return "# Weekbook — 7-Day Solana Summary\n\n"+(d.demo?"Synthetic example — not a real wallet or market report.\n\n":"")+"Wallet: `"+d.address+"`  \nWindow (UTC): "+d.window.start+" to "+d.window.end+"  \nSnapshot SHA-256: `"+d.snapshot_sha256+"`\n\n## Your week in 3 sentences\n\n"+d.sentences.join(" ")+
-"\n\n## What you swapped\n\n"+(d.swaps.map(r=>"- "+r.time+" — "+num(r.from_amount)+" "+r.from_symbol+" → "+num(r.to_amount)+" "+r.to_symbol+" ("+money(r.usd)+", "+(r.dex||"")+") tx `"+r.tx_hash+"`").join("\n")||"None.")+
-"\n\n## Money sent & received (swap duplicates removed; today's prices)\n\n"+(d.transfers.map(r=>"- "+r.time+" — "+r.direction+" "+num(r.amount)+" "+r.symbol+" ("+money(r.usd_at_todays_price)+")").join("\n")||"None.")+
-"\n\n## Check-up on smaller buys (Weekbook's own labels, not CoinGecko fields)\n\n"+(d.checkups.map(c=>"- **"+c.symbol+"** — "+c.overall+". "+c.checks.map(k=>k.check+": "+k.label+" ("+k.detail+")").join("; ")).join("\n")||"None.")+
-"\n\n## What you hold now\n\n"+d.holdings.map(h=>"- "+h.symbol+": "+num(h.amount)+" ("+(h.usd==null?"no known price":money(h.usd))+")").join("\n")+
-"\n\n## All-time profit & loss (NOT this week)\n\nLocked in: "+money(d.all_time_pnl.realized_usd)+" · On paper: "+money(d.all_time_pnl.unrealized_usd)+"\n\n## What we couldn't check\n\n"+d.gaps.map(g=>"- "+g).join("\n")+
-"\n\n## Provenance\n\n| Number | Value | Endpoint | Field | Fetched |\n|---|---|---|---|---|\n"+Object.entries(d.metrics).map(([k,v])=>"| "+k+" | "+v.value+" | `"+v.endpoint+"` | `"+v.field+"` | "+v.fetched_at+" |").join("\n")+"\n\n"+(d.demo?"Synthetic fixture; no upstream calls.":"Data by CoinGecko API.")+" Not financial advice.\n"}
-$("#go").onclick=()=>{const a=$("#addr").value.trim();if(!a){$("#msg").innerHTML='<div class="err">Paste a Solana wallet address above, or tap one of the example wallets.</div>';return}load(a)};
-$("#addr").addEventListener("keydown",e=>{if(e.key=="Enter")$("#go").click()});
-document.querySelectorAll(".ex").forEach(b=>b.onclick=()=>{$("#addr").value=b.dataset.a;load(b.dataset.a)});
-$("#demo").onclick=()=>load("",true);
-const params=new URLSearchParams(location.search),q=params.get("a");if(params.get("fixture")==="1")load("",true);else if(q){$("#addr").value=q;load(q)}
-</script></body></html>
+:root{--bg:#faf8f4;--paper:#fff;--tint:#f7f3ed;--line:#e6ded3;--ink:#261f1a;--sub:#5c514a;--accent:#ad3d20;--hover:#892d14;--serif:Georgia,"Noto Serif",serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:var(--ink);background:var(--bg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;overflow-wrap:anywhere}
+.wrap{max-width:852px;margin:auto;padding:0 28px 52px}
+header,.line,.pair,.actions,.stats,.entry{display:flex;align-items:center;gap:12px}
+header,.line,.pair{justify-content:space-between}
+header{padding:24px 0;border-bottom:1px solid var(--line);margin-bottom:26px}
+.logo{font-weight:800;font-size:23px;letter-spacing:-.04em;display:flex;align-items:center}
+.logo svg{margin-right:9px;color:var(--accent)}
+.logo span,em{color:var(--accent)}
+.pill,.over{font-size:11px;letter-spacing:.11em;line-height:1.4;text-transform:uppercase;font-weight:700;color:var(--sub)}
+.pill{display:flex;align-items:center;gap:8px;letter-spacing:.07em}
+.pill:before{content:"";width:7px;height:7px;background:#357256;border-radius:50%}
+#intro{padding:14px 0 8px}
+h1,h2,h3,p{margin:0}
+h1{font:normal clamp(40px,5.6vw,64px)/1.06 var(--serif);letter-spacing:-.045em;margin:10px 0 16px}
+h2{font-size:24px;line-height:1.2;letter-spacing:-.035em;margin:6px 0 12px}
+h3{font-size:17px;line-height:1.4}
+.lede{font-size:18px;line-height:1.5;color:var(--sub);max-width:620px}
+a{color:var(--accent);text-underline-offset:3px}
+a:hover,summary:hover{color:var(--hover)}
+:is(input,button,summary,a):focus-visible{outline:3px solid #176987;outline-offset:4px}
+section:focus{outline:0}
+section{scroll-margin-top:16px}
+.card,.hero{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:26px;margin:18px 0;box-shadow:0 4px 14px rgba(65,43,23,.035)}
+#reader{padding:28px}
+label{display:block;font-size:14px;font-weight:700}
+input{flex:1;min-width:0;border-radius:10px;color:var(--ink);background:white;border:1px solid #a99d8d;padding:13px;font:15px/1.4 ui-monospace,monospace}
+.entry{margin:7px 0 12px}
+button,.jump{font-family:inherit;cursor:pointer;color:white;background:var(--accent);font-size:15px;font-weight:700;line-height:1.35;text-decoration:none;padding:13px 19px;border-radius:10px;border:1px solid transparent}
+button:hover,.jump:hover{background:var(--hover);color:white}
+.ghost{background:white;color:var(--ink);border:1px solid #c9baab;font-size:14px;padding:11px 16px}
+.ghost:hover{background:#fffbf7;color:var(--accent);border-color:var(--accent)}
+button:disabled,input:disabled{cursor:wait;opacity:.6}
+.actions,.line,.pair{flex-wrap:wrap}
+.actions{gap:9px}
+.examples{margin-top:20px;border-top:1px solid var(--line);padding-top:18px}
+.examples p{margin:0 0 12px}
+.offline{margin:4px 4px 20px}
+.offline .actions{margin-top:10px}
+.offline summary{font-weight:500}
+details{margin:10px 0 0}
+summary{cursor:pointer;font-size:14px;font-weight:650;color:var(--sub)}
+details p{margin-top:8px}
+.muted,footer{color:var(--sub);font-size:14px}
+.mono{font:13px/1.55 ui-monospace,monospace;overflow-wrap:anywhere}
+footer{margin-top:32px;padding-top:18px;border-top:1px solid var(--line);font-size:13px}
+#msg:not(:empty){margin:14px 0 0;background:var(--tint);border-radius:10px;padding:14px}
+progress{display:block;width:100%;height:8px;accent-color:var(--accent);margin:12px 0}
+.error{color:#922710}
+.hero{background:linear-gradient(120deg,#fff5e9,#ffe2ca);border-color:#edceb2;margin-top:10px;padding:28px}
+.hero .over,.hero .muted{color:#634431}
+.hero h1{font-size:clamp(34px,5vw,50px);margin:14px 0 4px}
+.lead{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;margin:15px 0 18px;border-radius:10px;background:#fffaf5;color:#633c23;font-size:clamp(17px,2.4vw,21px);font-weight:700;line-height:1.3;text-decoration:none}
+.lead.review-now{background:#8b301c;color:#fff}
+.lead:hover{text-decoration:underline}
+#report .line{gap:8px}
+.story{font-size:17px;line-height:1.5;margin:14px 0 20px;max-width:66ch}
+.stats{display:grid;grid-template-columns:1fr 1.25fr 1fr;align-items:start;border-top:1px solid #dfbea2;border-bottom:1px solid #dfbea2;padding:18px 0;margin-bottom:18px}
+.stats b{display:block;font-size:23px;letter-spacing:-.03em;line-height:1.35;font-variant-numeric:tabular-nums}
+.stats small{font-size:13px;color:var(--sub);display:block}
+.stats .over{letter-spacing:.06em}
+.note{font-size:14px;margin-bottom:15px}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:7px;padding:4px 9px}
+.typical{background:#e8f5ee;color:#19613d}
+.caution{background:#fef3dc;color:#854d0e}
+.headsup{background:#fdece8;color:#9e2a1c}
+.unknown{background:#efede9;color:#44403c}
+.row{display:flex;gap:16px;justify-content:space-between;padding:13px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.row>div{min-width:0}
+.r{text-align:right;max-width:46%;flex-shrink:0}
+.rows{margin-top:15px}
+.rows button{margin-top:6px}
+.subcard{background:var(--tint);padding:18px;border-radius:12px;margin-top:16px}
+.subcard .pair{padding:10px 0;border-bottom:1px solid var(--line)}
+.subcard .pair:first-child{padding-top:0}
+.subcard p{margin:10px 0 0}
+.alltime{background:#f2f4f8;border-color:#d8dde6}
+.badge{background:#dfe5f0;color:#334155}
+.totals{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+.totals span{padding:8px 14px;border-radius:8px;background:#ffffffc9}
+.totals b{display:block}
+table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed;margin-top:14px}
+td,th{padding:8px 5px;text-align:left;vertical-align:top;border-top:1px solid var(--line)}
+td:last-child,th:last-child{width:52%}
+li+li{margin-top:7px}
+ul{padding-left:20px}
+#exports p,#exports .actions{margin-top:12px}
+#exports .mono{padding-top:12px;border-top:1px solid var(--line)}
+.report-tools{margin-bottom:15px}
+.report-tools .ghost{padding:8px 14px}
+.return{display:inline-block;margin-top:16px;font-size:14px}
+.hero .jump.ghost{background:transparent;border-color:#a66b50}
+.hero .jump.ghost:hover{background:white}
+.stats small{margin-top:3px}
+.note a,.stats a{color:#8c2d12}
+.stats>div{min-width:0}
+.note .tag,.row .tag{margin-right:4px}
+.partial{border-left:3px solid #a44123;padding-left:10px}
+.subcard .pair>div{min-width:0}
+.review{border-left:3px solid #a44123;padding:0 0 0 15px;margin:15px 0}
+.review .row{border-top:0}
+.stats .over,.stats b{display:block}
+.empty{margin:15px 0}
+#msg:focus{outline:0}
+#msg button{margin-top:10px}
+#share-fallback{width:100%}
+.rows details summary{padding:9px 0;color:var(--accent)}
+.subcard .pair .mono{margin-top:4px}
+@media(max-width:600px){
+ .wrap{padding:0 16px 36px}
+ header{margin-bottom:14px;padding:16px 0}
+ .pill{font-size:10px;letter-spacing:.03em}
+ .logo{font-size:20px}
+ .card,.hero,#reader{padding:17px}
+ .subcard{padding:13px}
+ .entry{display:grid;grid-template-columns:minmax(0,1fr)}
+ input{font-size:16px}
+ .entry button{width:100%}
+ .lede,.story{font-size:16px}
+ .stats{grid-template-columns:1fr 1fr;gap:14px 10px;padding:14px 0}
+ .stats>div:last-child{grid-column:1/-1}
+ .stats b{font-size:20px}
+ .stats .over{letter-spacing:.03em;font-size:10px}
+ .jump,.ghost{padding:11px 12px;font-size:14px}
+ .row{gap:9px;font-size:15px}
+ .muted{font-size:13px}
+ .r{max-width:40%}
+ .mono{font-size:12px}
+}
+@media print{
+ body{background:white}
+ .noprint,#landing{display:none!important}
+ .card,.hero{box-shadow:none;border:1pt solid #d5cbbf}
+ .subcard,.hero,.row{break-inside:avoid}
+ @page{margin:14mm}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 30 30" fill="none"><rect x="1" y="1" width="28" height="28" rx="7" fill="currentColor"/><path d="M15 10Q10 7 6 9V21Q10 19 15 22Q20 19 24 21V9Q20 7 15 10ZM15 10V22" stroke="white" stroke-width="1.6" stroke-linejoin="round"/></svg>Week<span>book</span></div>
+  <span class="pill">Solana · Read-only</span>
+</header>
+<main>
+<section id="landing">
+  <div id="intro">
+    <div class="over">7-day wallet summary</div>
+    <h1>Your Solana week,<br><em>in plain English.</em></h1>
+    <p class="lede">See what you swapped, what you hold and which smaller buys deserve a closer look. Take your records with you in a CSV.</p>
+  </div>
+  <div class="card" id="reader">
+    <label for="addr">Public Solana wallet address</label>
+    <div class="entry">
+      <input id="addr" placeholder="Paste a Solana address" autocomplete="off" spellcheck="false" autocapitalize="none">
+      <button id="go">Read my week</button>
+    </div>
+    <p class="muted">Public history only. No login, wallet connection or signature. Never paste a private key.</p>
+    <details><summary>Where do I find my address?</summary><p class="muted">Open your wallet, choose Receive and copy your public Solana address. Never paste a seed phrase or private key.</p></details>
+    <div class="examples">
+      <p class="muted">Try a public wallet found via CoinGecko. Activity changes as the week rolls forward.</p>
+      <div class="actions">
+        <button class="ghost ex" data-a="J8DF274FN8GHueeaYAAkU4Nk8awP4ZJeVozsJH7ATLxs">Active week example</button>
+        <button class="ghost ex" data-a="3eaGDGV3BAMPB6ugruzMgjz8eH5jXrbGkskRHCEfVhwW">Busy trader example</button>
+      </div>
+    </div>
+    <div id="msg" role="status" aria-live="polite" tabindex="-1"></div>
+  </div>
+  <details class="offline">
+    <summary>Offline example · synthetic data</summary>
+    <p class="muted">This fixed example uses fictional activity. Its CSV contains summary metrics only.</p>
+    <div class="actions"><button id="demo" class="ghost">Open sample week</button><a href="/api/demo.csv" download="weekbook-synthetic.csv">Download sample CSV</a></div>
+  </details>
+</section>
+<section id="report" tabindex="-1" hidden></section>
+</main>
+<footer>Live reports powered by <a href="https://www.coingecko.com/en/api">CoinGecko API</a>. Weekbook applies its own check-up rules. Not financial advice.</footer>
+</div>
+<script>
+"use strict";
+const $ = selector => document.querySelector(selector);
+const escapeMap = {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
+const esc = value => String(value ?? "—").replace(/[&<>"']/g, c => escapeMap[c]);
+const short = value => value && value.length > 12 ? value.slice(0,4) + "…" + value.slice(-4) : value;
+const count = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+const num = n => n == null ? "—" : n.toLocaleString("en-US",{maximumSignificantDigits:8});
+const money = n => n == null ? "Unavailable" : n.toLocaleString("en-US", {
+  style:"currency",currency:"USD",maximumFractionDigits:Math.abs(n) >= 100 ? 0 : 2
+});
+const day = t => new Date(t).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
+const utc = t => new Date(t).toISOString().slice(0,16).replace("T"," ");
+const cut = d => d.swaps_truncated || d.transfers_truncated;
+const source = d => d.demo ? "Synthetic example" : 'Powered by <a href="https://www.coingecko.com/en/api">CoinGecko API</a>';
+const markdownSource = d => d.demo ? "Synthetic example" : "Powered by [CoinGecko API](https://www.coingecko.com/en/api)";
+const reportUrl = d => d.demo ? "/?demo=1" : "/?wallet="+encodeURIComponent(d.address);
+const sectionIds = ["#report","#checkup","#exports","#holdings","#swaps","#transfers","#sources","#alltime"];
+const partialNote = d => cut(d) ? '<p class="note partial">Partial week. The record limit was reached. The lists, check-up and exports cover only the records loaded.</p>' : "";
+const returnLink = '<a class="return noprint" href="#report">Back to summary ↑</a>';
+function receipt(d, row) {
+  if (d.demo) return "Synthetic record";
+  if (!row.tx_hash) return "Receipt unavailable";
+  return `<a href="https://solscan.io/tx/${encodeURIComponent(row.tx_hash)}" target="_blank" rel="noopener noreferrer">Solscan receipt ↗</a>`;
+}
+function rows(items, format, empty) {
+  if (!items.length) return `<p class="muted empty">${esc(empty)}</p>`;
+  const first = items.slice(0,6).map(format).join("");
+  const more = items.length > 6 ? `<details class="remaining"><summary>Show ${items.length-6} more</summary>${items.slice(6).map(format).join("")}</details>` : "";
+  return `<div class="rows">${first}${more}</div>`;
+}
+function swapRow(d, r) {
+  return `<div class="row">
+    <div><b>${num(r.from_amount)} ${esc(r.from_symbol)} → ${num(r.to_amount)} ${esc(r.to_symbol)}</b>
+      <div class="muted">${r.dex ? esc(r.dex)+" · " : ""}${receipt(d,r)}</div></div>
+    <div class="r"><b>${money(r.usd)}</b><div class="muted">${day(r.time)}</div></div>
+  </div>`;
+}
+function transferRow(d, r) {
+  const incoming = r.direction === "in", outgoing = r.direction === "out";
+  const peer = r.counterparty ? (incoming ? "From " : outgoing ? "To " : "")+esc(short(r.counterparty))+" · " : "";
+  return `<div class="row">
+    <div><span class="tag ${incoming ? "typical" : "unknown"}">${incoming ? "In" : outgoing ? "Out" : "Unknown"}</span>
+      <b>${num(r.amount)} ${esc(r.symbol)}</b><div class="muted">${peer}${receipt(d,r)}</div></div>
+    <div class="r"><b>${money(r.usd_at_todays_price)}</b><div class="muted">${day(r.time)}</div></div>
+  </div>`;
+}
+function reasons(h) {
+  const labels = [];
+  if (h.review_reasons.includes("unvalued")) labels.push("No USD value");
+  if (h.review_reasons.includes("thin_reserve")) labels.push(money(h.total_reserve_in_usd)+" reported reserves");
+  return labels.join(" · ");
+}
+function holdingRow(h) {
+  const price = h.h24_change_pct;
+  return `<div class="row">
+    <div><b>${esc(h.symbol)}</b> <span class="muted">${esc(h.name||"")}</span>
+    <div class="muted">${num(h.amount)} units${price == null ? "" : " · 24h price "+(price > 0 ? "+" : "")+price.toFixed(1)+"%"}</div>
+    <div class="mono muted" title="${esc(h.mint)}">${esc(short(h.mint))}</div>
+    ${reasons(h) ? '<span class="tag caution">'+reasons(h)+'</span>' : ""}</div>
+    <div class="r"><b>${money(h.usd)}</b></div>
+  </div>`;
+}
+function checkupCard(c) {
+  return `<article class="subcard">
+    <div class="pair"><div>
+      <h3>${esc(c.symbol)} <span class="muted">${esc(c.name || "")}</span></h3>
+      <div class="mono muted">${esc(short(c.mint))}</div>
+      <p class="muted">${count(c.buy_swaps,"swap leg")} · ${money(c.bought_usd)}${c.unpriced_legs ? " · "+c.unpriced_legs+" unpriced" : ""}</p>
+    </div><span class="tag ${esc(c.tier)}">${esc(c.overall)}</span></div>
+    ${c.checks.map(k=>`<div class="pair"><b>${esc(k.check)}</b>
+      <div><span class="tag ${esc(k.tier)}">${esc(k.label)}</span> <span class="muted">${esc(k.detail)}</span></div>
+    </div>`).join("")}
+    <p>${esc(c.takeaway)}</p>
+    <details><summary>Check the numbers and sources</summary>
+      <p class="mono">Mint ${esc(c.mint)}</p>
+      <table><thead><tr><th>Check</th><th>Value</th><th>Source · field · fetched</th></tr></thead>
+      <tbody>${c.checks.map(k=>provenanceRow(k.check,k)).join("")}</tbody></table>
+      <p class="muted">${esc(c.note)}</p>
+    </details></article>`;
+}
+function provenanceRow(name, item) {
+  return `<tr><td>${esc(name)}</td><td>${esc(item.value)}</td>
+    <td class="mono">${esc(item.endpoint)}<br>${esc(item.field)}<br>${esc(item.fetched_at)}
+    ${item.formula ? "<br>"+esc(item.formula) : ""}</td></tr>`;
+}
+function priority(d) {
+  const lead = (section,label,review=false) =>
+    `<a class="lead${review ? " review-now" : ""}" href="#${section}"><span>${esc(label)}</span><span aria-hidden="true">↓</span></a>`;
+  const flagged = d.checkups.filter(c => c.tier === "headsup");
+  if (flagged.length) {
+    const first = flagged[0], issue = first.checks.find(k=>k.tier==="headsup");
+    const rest = flagged.length > 1 ? " + "+(flagged.length-1)+" more" : "";
+    return lead("checkup","Heads up · "+first.symbol+" — "+(issue?.label || "Review this buy")+rest,true);
+  }
+  const review = d.holdings.filter(h=>h.review_reasons.length);
+  if (review.length) {
+    if (review.length > 1) return lead("holdings",review.length+" balances need a closer look",true);
+    return lead("holdings",review[0].symbol+" · "+reasons(review[0]),true);
+  }
+  if (d.checkups.length < Math.min(5,d.smaller_tokens_bought) ||
+      d.checkups.some(c=>c.tier==="unknown" || c.gaps.length)) {
+    return lead("checkup","Buy check-up incomplete · See what’s missing");
+  }
+  if (d.checkups.some(c=>c.tier==="caution")) return lead("checkup","A smaller buy is worth another look");
+  if (cut(d)) return lead("sources","Only part of the week was loaded");
+  if (d.metrics.holdings_count.value == null) return lead("holdings","The holdings list is unavailable");
+  if (!d.swaps.length && !d.transfers.length) {
+    if (d.transfers_hidden) return lead("transfers","Small or unpriced transfers are hidden");
+    return lead("holdings","No swaps or direct transfers found · See holdings");
+  }
+  if (d.largest_swap_leg) return lead("swaps","Largest priced leg · "+d.largest_swap_leg.from_symbol+" → "+d.largest_swap_leg.to_symbol);
+  return d.swaps.length ? lead("swaps","No dollar values for the loaded swaps") : lead("transfers","Only direct transfers shown this week");
+}
+function summary(d) {
+  const largest = d.largest_swap_leg, toReview = d.metrics.holdings_to_review.value;
+  return `<div class="line report-tools">
+    <span class="over">${d.demo ? "Synthetic example · fictional activity" : esc(short(d.address))+" · "+source(d)+(d.cached ? " · cached" : "")}</span>
+    <button class="ghost noprint" id="home">Read another wallet</button>
+  </div>
+  <div class="hero">
+    <div class="over">7-day Weekbook · ${utc(d.window.start)} – ${utc(d.window.end)} UTC</div>
+    ${priority(d)}
+    <h1>${esc(d.hero)}</h1>
+    <p class="muted">${d.swaps.length ? "A leg is one exchange along a swap route." : esc(d.hero_sub)}</p>
+    <p class="story">${d.sentences.map(esc).join(" ")}</p>
+    ${partialNote(d)}
+    <div class="stats">
+      <div><span class="over">Largest priced leg</span>
+        <b>${largest ? money(largest.usd) : "—"}</b>
+        <small>${largest ? esc(largest.from_symbol)+" → "+esc(largest.to_symbol) : "None loaded"}</small></div>
+      <div><span class="over">Direct transfers</span><b>${d.transfers.length} shown</b>
+        <small>${d.swap_transfers_removed} linked to swaps and removed</small></div>
+      <div><span class="over">Holdings now</span><b>${money(d.holdings_usd)}</b>
+        <small><a href="#holdings">${toReview == null ? "View coverage" : toReview+" to review"}</a></small></div>
+    </div>
+    <nav class="actions noprint" aria-label="Report sections">
+      <a href="#checkup" class="jump">Buy check-up ↓</a>
+      <a href="#exports" class="jump ghost">${d.demo ? "Sample CSV" : "Records CSV"} &amp; share ↓</a>
+      <a href="#swaps" class="jump ghost">Swaps</a>
+      <a href="#transfers" class="jump ghost">Transfers</a>
+    </nav>
+  </div>`;
+}
+function checkupSection(d) {
+  const missing = Math.min(d.smaller_tokens_bought,5)-d.checkups.length;
+  return `<section id="checkup" tabindex="-1" class="card">
+    <div class="over">${source(d)} · Buy check-up</div>
+    <h2>Which smaller buys need another look?</h2>
+    <p class="muted">Weekbook checks up to five tokens received outside SOL, USDC and USDT, ranked by reported swap volume. Some may be intermediate steps in a swap. The checks reflect conditions at report time. Pool reserves do not tell you how much you could sell.</p>
+    ${d.checkups.map(checkupCard).join("")}
+    ${missing ? `<p class="empty partial">Check-up data is missing for ${count(missing,"smaller token")}. We can’t draw a conclusion.</p>` : ""}
+    ${!d.smaller_tokens_bought ? '<p class="muted empty">No smaller tokens received in the loaded swaps.</p>' : ""}
+    ${returnLink}
+  </section>`;
+}
+function holdingsSection(d) {
+  const flagged = d.holdings.filter(h => h.review_reasons.length);
+  const rest = d.holdings.filter(h => !h.review_reasons.length);
+  const available = d.metrics.holdings_count.value != null;
+  return `<section id="holdings" tabindex="-1" class="card">
+    <div class="over">${source(d)} · Current snapshot</div>
+    <h2>What you hold now</h2>
+    <p class="muted">${available ? count(d.holdings.length,"token")+" · "+d.dust_holdings+" valued under $1" : "The holdings list is unavailable."}</p>
+    ${flagged.length ? `<div class="review"><h3>${flagged.length} to review</h3>
+      <p class="muted">Positive balances missing a USD value or with reported reserves below $25,000. Neither proves the token is worthless or impossible to sell.</p>
+      ${rows(flagged,holdingRow,"")}</div>` : ""}
+    ${flagged.length && rest.length ? "<h3>Other holdings</h3>" : ""}
+    ${rest.length ? rows(rest,holdingRow,"") : ""}
+    ${d.holdings.length ? '<p class="muted">Missing reserves do not count as thin. An unflagged holding may still lack data.</p>' : ""}
+    ${returnLink}
+  </section>`;
+}
+function exportsSection(d) {
+  return `<section id="exports" tabindex="-1" class="card">
+    <div class="over">${source(d)} · Exports</div>
+    <h2>Take your week with you</h2>
+    ${partialNote(d)}
+    <div class="noprint">
+      <div class="actions">
+        ${d.demo ? '<a class="jump" href="/api/demo.csv" download="weekbook-synthetic.csv">Download sample CSV</a>' : '<button id="csv" aria-describedby="csv-note">Download records CSV</button>'}
+        <button id="copy" class="ghost">Copy share link</button>
+      </div>
+      <p id="csv-note" class="muted">${d.demo ?
+        "Sample CSV contains synthetic summary metrics only. The link opens this fixed example." :
+        "Records CSV includes loaded swap legs and direct transfers, even small and unpriced ones hidden here. Transfer values use prices at report time. No cost basis, tax or gains calculation."}</p>
+      <p id="csv-error" role="alert" class="error" hidden></p>
+      ${d.demo ? "" : '<p class="muted">A share link reveals the public wallet address and opens the latest seven days. Save the JSON to keep this report.</p>'}
+      <p id="copy-status" role="status"></p>
+      <input id="share-fallback" aria-label="Share link" readonly hidden>
+      <div class="actions">
+        <button id="md" class="ghost">Download Markdown</button>
+        <button id="js" class="ghost">Download JSON</button>
+        <button id="print" class="ghost">Print / PDF</button>
+      </div>
+    </div>
+    <p class="muted">Report as of ${utc(d.as_of)} UTC · ${esc(d.rules_version)}</p>
+    <p class="mono">${esc(d.address)}<br>Source snapshot SHA-256 ${esc(d.snapshot_sha256)}</p>
+    ${returnLink}
+  </section>`;
+}
+function reportHtml(d) {
+  const m = d.metrics, pnl = d.all_time_pnl, largest = d.largest_swap_leg;
+  return ` ${summary(d)}
+    ${checkupSection(d)}
+    <section id="swaps" tabindex="-1" class="card">
+      <div class="over">${source(d)} · Swaps</div>
+      <h2>What you swapped</h2>
+      <p class="muted">One swap can have several legs. Reported volume sums the priced legs and can count the same funds more than once. Dates are UTC.</p>
+      ${largest ? `<div class="subcard"><h3>Largest priced leg loaded</h3>${swapRow(d,largest)}</div>` : ""}
+      ${largest ? '<h3 class="empty">All loaded legs</h3>' : ""}
+      ${rows(d.swaps, r=>swapRow(d,r), "No swaps in the loaded records.")}
+      ${returnLink}
+    </section>
+    <section id="transfers" tabindex="-1" class="card">
+      <div class="over">${source(d)} · Direct transfers</div>
+      <h2>What came in and went out</h2>
+      <p class="muted">We removed ${count(d.swap_transfers_removed,"movement")} sharing a transaction with a loaded swap. This can also exclude bundled payments. Values use prices at report time.</p>
+      ${d.transfers.length ? `<div class="totals">
+        <span>Received · shown<b>${money(m.received_usd_today.value)}</b></span>
+        <span>Sent · shown<b>${money(m.sent_usd_today.value)}</b></span>
+      </div>` : ""}
+      ${rows(d.transfers,r=>transferRow(d,r),"No direct transfers with a known value of at least $1.")}
+      ${d.transfers_hidden ? `<p class="muted">${count(d.transfers_hidden,"transfer")} under $1 or without a price excluded from this view and its totals.</p>` : ""}
+      ${returnLink}
+    </section>
+    ${holdingsSection(d)}
+    <section id="alltime" tabindex="-1" class="card alltime">
+      <span class="tag badge">${esc(pnl.label)}</span>
+      <h2>All-time profit &amp; loss</h2>
+      <p class="muted">${source(d)} · ${esc(pnl.note)}</p>
+      <div class="totals"><span>Realized<b>${money(pnl.realized_usd)}</b></span>
+        <span>Unrealized<b>${money(pnl.unrealized_usd)}</b></span></div>
+      ${returnLink}
+    </section>
+    <section id="sources" tabindex="-1" class="card">
+      <div class="over">${source(d)} · Coverage</div>
+      <h2>What the data leaves out</h2>
+      <ul>${d.gaps.map(g=>"<li>"+esc(g)+"</li>").join("")}</ul>
+      <details><summary>Trace the numbers</summary>
+        <table><thead><tr><th>Metric</th><th>Value</th><th>Source · field · fetched</th></tr></thead>
+        <tbody>${Object.entries(m).map(([key,item])=>provenanceRow(key,item)).join("")}</tbody></table>
+      </details>
+      ${returnLink}
+    </section>
+    ${exportsSection(d)}`;
+}
+function markdown(d) {
+  const md = value => String(value??"—").replace(/[\r\n]+/g," ").replace(/([\\|*_[\]<>#])/g,"\\$1");
+  const list = (items, format, empty="None shown.") => items.length ? items.map(r=>"- "+format(r)).join("\n") : empty;
+  const tx = r => r.tx_hash ? " · "+md(r.tx_hash) : "";
+  return [
+    "# Weekbook — 7-day Solana summary", markdownSource(d), md(d.address),
+    "UTC window "+d.window.start+" to "+d.window.end,
+    "Source snapshot SHA-256 "+d.snapshot_sha256,
+    d.sentences.map(md).join(" "),
+    cut(d) ? "**Partial week. Only the records loaded are included.**" : "",
+    "## Swaps by leg",
+    "The same funds can appear on multiple routed legs.",
+    list(d.swaps,r=>md(r.time)+" · "+num(r.from_amount)+" "+md(r.from_symbol)+" → "+num(r.to_amount)+" "+md(r.to_symbol)+" · "+money(r.usd)+tx(r)),
+    "## Direct transfers shown at report-time prices",
+    list(d.transfers,r=>md(r.time)+" · "+md(r.direction)+" · "+num(r.amount)+" "+md(r.symbol)+" · "+money(r.usd_at_todays_price)+tx(r)),
+    "## Smaller buys under Weekbook’s rules",
+    list(d.checkups,c=>md(c.symbol)+" · "+md(c.mint)+" · "+md(c.overall)+" · "+c.checks.map(k=>md(k.check)+" — "+md(k.label)+" ("+md(k.detail)+")").join(" / "),
+      d.smaller_tokens_bought ? "Check-up data unavailable." : "None loaded."),
+    "## Current holdings",
+    list(d.holdings,h=>md(h.symbol)+" · "+md(h.mint)+" · "+num(h.amount)+" · "+money(h.usd)+(reasons(h) ? " · "+reasons(h) : "")),
+    "## All-time profit and loss (NOT THIS WEEK)",
+    "Realized "+money(d.all_time_pnl.realized_usd)+" · Unrealized "+money(d.all_time_pnl.unrealized_usd),
+    "## Coverage and limitations",list(d.gaps,md),
+    "## Sources",list(Object.entries(d.metrics),([key,v])=>[key,v.value,v.endpoint,v.field,v.fetched_at].map(md).join(" · ")),
+    markdownSource(d)+" · "+d.rules_version+" · Not financial advice."
+  ].filter(Boolean).join("\n\n")+"\n";
+}
+function download(text,name,type) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text],{type:type+";charset=utf-8"}));
+  link.download = name;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
+async function downloadCsv(d, button) {
+  if (button.disabled) return;
+  const status = $("#csv-error"), controller = new AbortController();
+  const timeout = setTimeout(()=>controller.abort(),45000);
+  button.disabled = true;
+  button.textContent = "Preparing CSV…";
+  status.hidden = true;
+  try {
+    const params = new URLSearchParams({address:d.address,snapshot:d.snapshot_sha256});
+    const response = await fetch("/api/week.csv?"+params,{signal:controller.signal});
+    if (!response.ok) throw new Error((await response.json()).error || "Please try again later.");
+    if (!response.headers.get("Content-Type")?.startsWith("text/csv")) throw new Error("Unexpected file format.");
+    download(await response.text(),"weekbook-"+d.address+"-records.csv","text/csv");
+  } catch (error) {
+    status.textContent = "CSV unavailable. "+(controller.signal.aborted ? "Request timed out. Try again later." : error.message);
+    status.hidden = false;
+  } finally {
+    clearTimeout(timeout);
+    button.disabled = false;
+    button.textContent = "Download records CSV";
+  }
+}
+// Native section links keep their scroll behavior. Going back to a different
+// query must also restore the corresponding report, never a stale wallet.
+let activeQuery = location.search;
+window.addEventListener("popstate",()=>{
+  if (location.search !== activeQuery) location.reload();
+});
+function render(d, target) {
+  const report = $("#report"), name = d.demo ? "weekbook-synthetic" : "weekbook-"+d.address;
+  report.innerHTML = reportHtml(d);
+  $("#home").onclick = () => {
+    history.replaceState(null,"","/");
+    activeQuery = location.search;
+    report.hidden = true;
+    report.innerHTML = "";
+    $("#landing").hidden = false;
+    $("#addr").focus();
+    $("#addr").select();
+    window.scrollTo(0,0);
+  };
+  $("#copy").onclick = async () => {
+    const link = location.origin+reportUrl(d), status = $("#copy-status"), input = $("#share-fallback");
+    try {
+      await navigator.clipboard.writeText(link);
+      status.textContent = "Link copied.";
+      input.hidden = true;
+    } catch {
+      status.textContent = "Select and copy this link.";
+      input.hidden = false;
+      input.value = link;
+      input.select();
+    }
+  };
+  $("#js").onclick = () => download(JSON.stringify(d,null,2),name+".json","application/json");
+  $("#md").onclick = () => download(markdown(d),name+".md","text/markdown");
+  $("#print").onclick = () => window.print();
+  if (!d.demo) $("#csv").onclick = event => downloadCsv(d,event.currentTarget);
+  const hash = sectionIds.includes(target) ? target : "";
+  history.replaceState(null,"",reportUrl(d)+hash);
+  activeQuery = location.search;
+  $("#msg").innerHTML = "";
+  $("#landing").hidden = true;
+  report.hidden = false;
+  const section = $(hash || "#report");
+  section.focus({preventScroll:true});
+  if (hash && hash !== "#report") section.scrollIntoView();
+  else window.scrollTo(0,0);
+}
+let closedRows = [];
+window.addEventListener("beforeprint",()=>{
+  closedRows = [...document.querySelectorAll(".remaining:not([open])")];
+  closedRows.forEach(el=>el.open=true);
+});
+window.addEventListener("afterprint",()=>closedRows.forEach(el=>el.open=false));
+
+let busy = false;
+async function load(address="", demo=false, target="") {
+  if (busy) return;
+  const msg = $("#msg"), input = $("#addr");
+  if (!demo && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) {
+    msg.textContent = /^0x/i.test(address) ? "That looks like an Ethereum address. Enter a public Solana address." :
+      "Paste a complete public Solana address or try an example wallet.";
+    input.focus();
+    return;
+  }
+  busy = true;
+  input.value = demo ? "" : address;
+  const controls = document.querySelectorAll("#addr,#go,.ex,#demo");
+  controls.forEach(el=>el.disabled=true);
+  const phase = demo ? "Opening the synthetic example" : "Reading seven days of Solana activity";
+  msg.innerHTML = `<b>${phase}</b>
+    <progress aria-label="${phase}"></progress>
+    <div class="line"><span id="elapsed" class="muted" aria-live="off">Waiting for the report…</span>
+    <button class="ghost" id="cancel">Cancel</button></div>`;
+  msg.scrollIntoView({block:"nearest"});
+  $("#cancel").focus({preventScroll:true});
+  const controller = new AbortController(), start = Date.now(), elapsed = $("#elapsed");
+  let timedOut = false, failure = "";
+  $("#cancel").onclick = () => controller.abort();
+  const timeout = setTimeout(()=>{timedOut=true;controller.abort()},45000);
+  const timer = setInterval(()=>{
+    const seconds = Math.floor((Date.now()-start)/1000);
+    elapsed.textContent = seconds+"s elapsed · "+(seconds < 8 ? "Waiting for the report…" : "Still waiting. Cancel at any time.");
+  },1000);
+  try {
+    const endpoint = demo ? "/api/demo" : "/api/week?address="+encodeURIComponent(address);
+    const response = await fetch(endpoint,{signal:controller.signal});
+    const data = await response.json();
+    if (controller.signal.aborted) throw new Error("Request cancelled.");
+    if (!response.ok) throw new Error(data.error || "Please try again later.");
+    if (Boolean(data.demo) !== demo || !demo && data.address !== address) {
+      throw new Error("The report did not match this request. Try again.");
+    }
+    render(data,target);
+  } catch (error) {
+    failure = timedOut ? "The report took longer than 45 seconds. Try again later." :
+      controller.signal.aborted ? "Request cancelled." :
+      error instanceof TypeError || error instanceof SyntaxError ? "Could not read the report. Check your connection and try again." : error.message;
+  } finally {
+    clearInterval(timer);
+    clearTimeout(timeout);
+    controls.forEach(el=>el.disabled=false);
+    busy = false;
+  }
+  if (failure) {
+    msg.innerHTML = `<p class="error">${esc(failure)}</p>`+
+      (demo ? "" : '<button class="ghost" id="sample-retry">Open synthetic example</button>');
+    if (!demo) $("#sample-retry").onclick = () => load("",true);
+    msg.focus();
+  }
+}
+$("#go").onclick = () => load($("#addr").value.trim());
+$("#addr").addEventListener("keydown",event=>{
+  if (event.key==="Enter" && !event.isComposing) $("#go").click();
+});
+document.querySelectorAll(".ex").forEach(button=>button.onclick=()=>load(button.dataset.a));
+$("#demo").onclick = () => load("",true);
+const params = new URLSearchParams(location.search);
+const wallet = params.get("wallet") || params.get("a");
+if (params.get("demo")==="1" || params.get("fixture")==="1") load("",true,location.hash);
+else if (wallet) load(wallet,false,location.hash);
+</script>
+</body>
+</html>
