@@ -4,7 +4,7 @@ HOST (127.0.0.1), PORT (8404), COINGECKO_API_KEY from env. Upstream failures
 are returned loudly; sample data is never substituted for live data."""
 import csv
 import io
-import json, os, threading, time
+import json, os, re, sys, threading, time
 from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
@@ -13,10 +13,58 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse, quote
 from coingecko import Client, NotFound, UpstreamError, is_address, now_iso
 from engine import MAX_CHECKUP, RULES_VERSION, bought_tokens, build, in_window, snapshot_hash
+import quotes
+from snapshots import ID_PATTERN, SnapshotError, Store
 
 ROOT=Path(__file__).parent; CACHE,LOCK={},threading.Lock()
 CACHE_TTL=int(os.environ.get("CACHE_TTL_SECONDS","300")); HITS=defaultdict(deque)
 RATE=int(os.environ.get("RATE_LIMIT_PER_5MIN","30"))
+SAVE_RATE = int(os.environ.get("SNAPSHOT_WRITES_PER_5MIN", "6"))
+QUOTE_RATE = int(os.environ.get("QUOTES_PER_5MIN", "10"))
+STORE = Store(os.environ.get("WEEKBOOK_SNAPSHOT_DB") or ROOT / "state" / "snapshots.sqlite3")
+QUOTE_URL = quotes.endpoint(os.environ.get("JUPITER_QUOTE_URL"))
+SAVED = threading.Event()
+
+
+def prune_memory(now):
+    """Drop unused wallets and inactive rate buckets even when no one returns."""
+    with LOCK:
+        for key in [k for k, (t, _) in CACHE.items() if now - t >= CACHE_TTL]:
+            del CACHE[key]
+        for key in [k for k, hits in HITS.items() if not hits or now - hits[-1] >= 300]:
+            del HITS[key]
+
+
+def expire_snapshots():
+    while True:
+        SAVED.clear()
+        prune_memory(time.time())
+        delay = 60
+        try:
+            deadline = STORE.purge()
+            if deadline is not None:
+                delay = min(delay, max(0, deadline - time.time()))
+        except (SnapshotError, OSError):
+            print("Weekbook snapshot cleanup unavailable. Check storage.", file=sys.stderr, flush=True)
+        SAVED.wait(delay)
+
+
+def public_report(report):
+    visible = {k: v for k, v in report.items() if k != "all_direct_transfers"}
+    return {**visible, "quote_enabled": bool(QUOTE_URL)}
+
+
+def cached_report(address, fingerprint):
+    """An expired save must never trigger a new provider read."""
+    if not is_address(address) or not re.fullmatch("[0-9a-f]{64}", fingerprint):
+        raise SnapshotError(400, "A complete address and report fingerprint are required.")
+    with LOCK:
+        item = CACHE.get("w:" + address)
+        if item and 0 <= time.time() - item[0] < CACHE_TTL:
+            report = item[1]
+            if report.get("address") == address and report.get("snapshot_sha256") == fingerprint:
+                return report
+    raise SnapshotError(409, "This report is no longer in cache. Reload the rolling week to continue.")
 
 RECORD_COLUMNS = (
     "record_type", "timestamp_utc", "tx_hash", "direction", "kind",
@@ -85,7 +133,20 @@ def week(address, client=None):
     def simple(name):
         try: d=c.get(f"{ep[name]}?networks=solana")
         except NotFound: d=None; gaps.append(f"{name} endpoint returned 404 for this wallet.")
-        fetched[name]=now_iso(); return ((d or {}).get("data") or {}).get("attributes") or {}
+        except UpstreamError as exc:
+            if name != "balances" or exc.status not in (500, 502, 503, 504):
+                raise
+            d = None
+            gaps.append("Balance lookup failed. Current amounts are unknown.")
+        fetched[name] = now_iso()
+        record = d.get("data") if isinstance(d, dict) else None
+        attrs = record.get("attributes") if isinstance(record, dict) else None
+        if name == "balances" and (not isinstance(attrs, dict)
+                or not isinstance(attrs.get("balances"), list)
+                or not all(isinstance(b, dict) for b in attrs["balances"])):
+            gaps.append("No usable balance list. Swap records alone cannot establish holdings.")
+            return {}
+        return attrs if isinstance(attrs, dict) else {}
     with ThreadPoolExecutor(max_workers=4) as ex:
         f=[ex.submit(trades),ex.submit(transfers),ex.submit(simple,"balances"),ex.submit(simple,"pnl")]
         (tr,trunc,tp),(tf,ttrunc,fp),bal,pnl=[x.result() for x in f]
@@ -123,6 +184,7 @@ def week(address, client=None):
         "endpoints":ep,"fetched":fetched,"trades":tr,"transfers":tf,"trades_truncated":trunc,
         "transfers_truncated":ttrunc,"balances":bal,"pnl":pnl,"token_meta":meta,"checkups":checkups,"gaps":gaps}
     r=build(snap,now=end)
+    quotes.attach_amounts(r["holdings"], bal.get("balances", []))
     return {"product":"Weekbook","address":address,"as_of":now_iso(),**r,
         "snapshot_sha256":snapshot_hash(snap),"pages_loaded":{"trades":tp,"transfers":fp},
         "tools_called":c.calls,"attribution":"Data by CoinGecko API",
@@ -152,6 +214,8 @@ class H(BaseHTTPRequestHandler):
     def send_body(self,code,body,ctype="application/json",*,filename=None):
         b=body if isinstance(body,bytes) else body.encode("utf-8")
         self.send_response(code); self.send_header("Content-Type",ctype+"; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
         if filename:
             self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
             if filename.endswith("-records.csv"):
@@ -160,11 +224,66 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length",str(len(b))); self.send_header("X-Content-Type-Options","nosniff")
         self.end_headers(); self.wfile.write(b)
     def json(self,code,obj): self.send_body(code,json.dumps(obj))
-    def rate_ok(self):
-        ip=self.headers.get("X-Forwarded-For",self.client_address[0]).split(",")[0]; q,t=HITS[ip],time.time()
-        while q and q[0]<t-300: q.popleft()
-        if len(q)>=RATE: return False
-        q.append(t); return True
+
+    def rate_ok(self, scope="week", limit=None):
+        ip = self.headers.get("X-Forwarded-For", self.client_address[0]).split(",")[0].strip()
+        with LOCK:
+            q, now = HITS[scope, ip], time.time()
+            while q and q[0] <= now - 300:
+                q.popleft()
+            if len(q) >= (RATE if limit is None else limit):
+                return False
+            q.append(now)
+            return True
+
+    def read_reference(self):
+        if (self.headers.get_content_type() != "application/json" or self.headers.get("Transfer-Encoding")
+                or len(self.headers.get_all("Content-Length", [])) != 1
+                or self.headers.get("Sec-Fetch-Site") == "cross-site"):
+            raise SnapshotError(400, "Use a small same-origin JSON reference.")
+        length = int(self.headers["Content-Length"])
+        if not 0 < length <= 1024:
+            raise SnapshotError(413, "Send the report reference only.")
+
+        def unique_fields(items):
+            if len(dict(items)) != len(items):
+                raise ValueError("duplicate field")
+            return dict(items)
+
+        data = json.loads(self.rfile.read(length), object_pairs_hook=unique_fields)
+        if not isinstance(data, dict) or not all(isinstance(v, str) for v in data.values()):
+            raise ValueError("invalid reference")
+        return data
+
+    def do_POST(self):
+        saving = self.path == "/api/snapshots"
+        if not saving and self.path != "/api/quote":
+            return self.json(404, {"error": "not found"})
+        try:
+            if not self.rate_ok("save" if saving else "quote", SAVE_RATE if saving else QUOTE_RATE):
+                raise SnapshotError(429, "Request limit reached. Try again in five minutes.")
+            ref = self.read_reference()
+            if not saving:
+                mint = ref.pop("mint", "")
+                if not is_address(mint):
+                    raise ValueError("invalid mint")
+            if set(ref) == {"address", "snapshot_sha256"}:
+                report = cached_report(ref["address"], ref["snapshot_sha256"])
+            elif not saving and set(ref) == {"snapshot_id"} and re.fullmatch(ID_PATTERN, ref["snapshot_id"]):
+                _, report, _ = STORE.load(ref["snapshot_id"])
+            else:
+                raise ValueError("unexpected fields")
+            if saving:
+                meta = STORE.save(report, records_csv(report).encode())
+                SAVED.set()
+                return self.json(200, meta)
+            return self.json(200, quotes.indication(report, mint, QUOTE_URL))
+        except SnapshotError as exc:
+            return self.json(exc.status, {"error": str(exc)} if saving else quotes.unknown(str(exc)))
+        except (ValueError, RecursionError):
+            message = "Invalid reference. Send only the required identifiers."
+            return self.json(400, {"error": message} if saving else quotes.unknown(message))
+
     def cached(self,key,fn):
         with LOCK:
             h=CACHE.get(key)
@@ -183,6 +302,16 @@ class H(BaseHTTPRequestHandler):
                 return self.json(200, offline_demo())
             if u.path=="/api/demo.csv":
                 return self.send_body(200, demo_csv(offline_demo()), "text/csv", filename="weekbook-synthetic.csv")
+            saved = re.fullmatch(r"/api/snapshots/(" + ID_PATTERN + r")(\.csv)?", u.path)
+            if saved:
+                if not self.rate_ok("read-snapshot"):
+                    raise SnapshotError(429, "Snapshot read limit reached. Try again in five minutes.")
+                meta, report, records = STORE.load(saved[1])
+                if saved[2]:
+                    return self.send_body(200, records, "text/csv", filename=f"weekbook-{saved[1]}-records.csv")
+                return self.json(200, {**public_report(report), "snapshot": meta})
+            if u.path.startswith("/api/snapshots"):
+                raise SnapshotError(404, "Snapshot link is missing or invalid. No rolling week was loaded.")
             if u.path in ("/api/week", "/api/week.csv"):
                 query=parse_qs(u.query)
                 a=(query.get("address") or [""])[0].strip()
@@ -200,9 +329,10 @@ class H(BaseHTTPRequestHandler):
                     return self.send_body(
                         200, records_csv(report), "text/csv", filename=f"weekbook-{a}-records.csv"
                     )
-                public_report = {key: value for key, value in report.items() if key != "all_direct_transfers"}
-                return self.json(200, {**public_report, "cached": hit})
+                return self.json(200, {**public_report(report), "cached": hit})
             return self.json(404,{"error":"not found"})
+        except SnapshotError as e:
+            return self.json(e.status, {"error": str(e)})
         except UpstreamError as e:
             if e.status==429:
                 return self.json(429,{"error":"CoinGecko is limiting requests. Wait a few minutes before trying again."})
@@ -215,4 +345,7 @@ class H(BaseHTTPRequestHandler):
 
 if __name__=="__main__":
     host,port=os.environ.get("HOST","127.0.0.1"),int(os.environ.get("PORT","8404"))
-    print(f"Weekbook on http://{host}:{port}",flush=True); ThreadingHTTPServer((host,port),H).serve_forever()
+    with ThreadingHTTPServer((host, port), H) as server:
+        threading.Thread(target=expire_snapshots, daemon=True).start()
+        print(f"Weekbook on http://{host}:{server.server_port}", flush=True)
+        server.serve_forever()

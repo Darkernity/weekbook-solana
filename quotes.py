@@ -1,0 +1,126 @@
+"""Optional one-shot price indications for exact, server-observed holdings."""
+import http.client
+import json
+import re
+from collections import defaultdict
+from decimal import Decimal, InvalidOperation
+from urllib.parse import urlencode, urlsplit
+
+from coingecko import is_address, now_iso
+from engine import MAJORS
+
+USDC = next(m for m, symbol in MAJORS.items() if symbol == "USDC")
+TIMEOUT = 3
+MAX_RESPONSE = 128 * 1024
+
+
+def endpoint(value):
+    """An operator supplies the whole verified HTTPS quote URL, without parameters."""
+    if not value or re.search(r"[\s\\?#@%]", value):
+        return None
+    try:
+        url = urlsplit(value)
+        if (url.scheme == "https" and url.hostname and url.port in (None, 443)
+                and url.path.rstrip("/").split("/")[-1] == "quote"
+                and ".." not in url.path):
+            return value
+    except ValueError:
+        pass
+    return None
+
+
+def uint(value, maximum):
+    if type(value) not in (int, str) or not re.fullmatch(r"0|[1-9][0-9]{0,19}", str(value)):
+        return None
+    number = int(value)
+    return number if number <= maximum else None
+
+
+def units(amount, decimals):
+    """Insert the point without going through a float or rounding a large integer."""
+    digits = str(amount).zfill(decimals + 1)
+    if not decimals:
+        return digits
+    return (digits[:-decimals] + "." + digits[-decimals:]).rstrip("0").rstrip(".")
+
+
+def attach_amounts(holdings, balances):
+    """Pass through explicit atomic fields only. Missing and ambiguous stay missing."""
+    by_mint = defaultdict(list)
+    for row in balances:
+        by_mint[row.get("address")].append(row)
+    for holding in holdings:
+        rows = by_mint[holding["mint"]]
+        if len(rows) != 1 or not (holding.get("amount") or 0) > 0:
+            continue
+        row = rows[0]
+        atoms = uint(row.get("balance_raw"), 2**64 - 1)
+        decimals = uint(row.get("decimals"), 255)
+        if not atoms or decimals is None:
+            continue
+        try:
+            if Decimal(str(row["balance"])) != Decimal(units(atoms, decimals)):
+                continue
+        except (InvalidOperation, ValueError):
+            continue
+        holding.update(amount_atomic=str(atoms), decimals=decimals)
+
+
+def read_once(url):
+    """One GET. No redirect following, retries, credentials or wallet parameters."""
+    parsed = urlsplit(url)
+    conn = http.client.HTTPSConnection(parsed.hostname, timeout=TIMEOUT)
+    try:
+        conn.request("GET", parsed.path + "?" + parsed.query, headers={"Accept": "application/json"})
+        with conn.getresponse() as response:
+            if response.status != 200:
+                return response.status, None
+            body = response.read(MAX_RESPONSE + 1)
+            if len(body) > MAX_RESPONSE:
+                raise ValueError("response too large")
+            return response.status, json.loads(body)
+    finally:
+        conn.close()
+
+
+def unknown(reason):
+    return {"status": "unknown", "reason": reason}
+
+
+def indication(report, mint, configured_url, transport=None):
+    url = endpoint(configured_url)
+    if not url:
+        return unknown("Read-only quotes are not configured.")
+    matches = [h for h in report["holdings"] if h.get("mint") == mint]
+    if (not is_address(mint) or mint == USDC or len(matches) != 1
+            or report.get("demo") or report.get("synthetic") or report.get("replay")):
+        return unknown("No unique eligible holding in this report.")
+    holding = matches[0]
+    amount = uint(holding.get("amount_atomic"), 2**64 - 1)
+    decimals = uint(holding.get("decimals"), 255)
+    if not amount or decimals is None or (holding.get("amount") or 0) <= 0:
+        return unknown("Exact atomic amount or decimals unavailable.")
+    query = urlencode({"inputMint": mint, "outputMint": USDC, "amount": amount})
+    try:
+        status, data = (transport or read_once)(url + "?" + query)
+        if status != 200:
+            return unknown(f"Quote provider returned HTTP {status}.")
+        if not isinstance(data, dict) or data.get("error"):
+            return unknown("No usable quote returned.")
+        route = data.get("routePlan")
+        if not isinstance(route, list) or not route or not all(isinstance(r, dict) and r for r in route):
+            return unknown("No route returned.")
+        out = uint(data.get("outAmount"), 2**64 - 1)
+        if (not out or data.get("outputMint") != USDC or data.get("inputMint") != mint
+                or uint(data.get("inAmount"), 2**64 - 1) != amount):
+            return unknown("Quote amounts or mints could not be verified.")
+        result = {"status": "ok", "mint": mint, "input_units": units(amount, decimals),
+                  "output_usdc": units(out, 6), "quoted_at": now_iso()}
+        impact = data.get("priceImpactPct")
+        if type(impact) in (str, int, float) and re.fullmatch(r"-?[0-9]{1,10}(?:\.[0-9]{1,24})?", str(impact)):
+            result["price_impact_pct"] = str(impact)
+        return result
+    except TimeoutError:
+        return unknown("Quote request timed out.")
+    except (http.client.HTTPException, OSError, ValueError, TypeError, RecursionError):
+        return unknown("Unreadable quote or network failure.")

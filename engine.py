@@ -7,7 +7,9 @@ import hashlib, json, math
 from collections import defaultdict
 from datetime import datetime, timezone
 
-RULES_VERSION="weekbook-rules-1.1.0"; MAX_CHECKUP=5
+from review import reconcile
+
+RULES_VERSION="weekbook-rules-1.2.0"; MAX_CHECKUP=5
 THIN_RESERVE_USD = 25_000
 MAJORS={"So11111111111111111111111111111111111111112":"SOL",
         "11111111111111111111111111111111":"SOL",
@@ -167,15 +169,21 @@ def build(snap, now=None):
             "tx_hash":t.get("tx_hash"),"source":{"endpoint":ep["transfers"],"field":"data[].attributes.amount (USD uses today's token price)","fetched_at":ft["transfers"]}})
     shown=[r for r in trows if r["usd_at_todays_price"] is not None and r["usd_at_todays_price"]>=1]
     hidden=len(trows)-len(shown)
-    if hidden: gaps.append(f"We hid {counted(hidden, 'transfer')} from the main list and totals because the value was under $1 at today's price or unavailable.")
+    if hidden: gaps.append(f"We hid {counted(hidden, 'transfer')} from the main list and totals because the value was under $1 at report-time prices or unavailable.")
     if any(not row["tx_hash"] for row in swap_rows+trows):
         gaps.append("Records without a transaction hash cannot be matched. Each such swap leg counts separately and unmatched transfers are retained.")
     if removed: gaps.append("Transfers sharing a transaction with a swap are treated as part of that swap; a separate payment bundled into the same transaction would be excluded too.")
-    gaps.append("Check-up figures are current observations, not conditions at the moment of purchase.")
-    gaps.append("Transfer dollar values use today's token price — CoinGecko's transfer feed has amounts, not prices at the time.")
+    gaps.append("Check-up figures are current observations, not conditions at the moment of a swap.")
+    gaps.append("Transfer dollar values use prices at report time — CoinGecko's transfer feed has amounts, not prices at the time.")
     ins=[r for r in shown if r["direction"]=="in"]; outs=[r for r in shown if r["direction"]=="out"]
     bal=snap.get("balances") or {}; holdings=[]
+    if not isinstance(bal, dict) or not isinstance(bal.get("balances", []), list):
+        bal = {}
+        gaps.append("Balance list unavailable.")
     for b in bal.get("balances") or []:
+        if not isinstance(b, dict):
+            gaps.append("An unreadable holding was skipped.")
+            continue
         amount, usd = _f(b.get("balance")), _f(b.get("value_usd"))
         reserve = _f(b.get("total_reserve_in_usd"))
         review = []
@@ -202,7 +210,7 @@ def build(snap, now=None):
     checkups=[checkup(m,b,meta.get(m),checked.get(m),now) for m,b in buys[:MAX_CHECKUP] if m in checked]
     if len(buys)>MAX_CHECKUP: gaps.append(f"The check-up covers up to {MAX_CHECKUP} of the {len(buys)} smaller tokens received, ranked by reported volume.")
     if len(checkups)<min(len(buys), MAX_CHECKUP):
-        gaps.append("Some smaller buys are missing check-up data. Missing checks do not count as a pass.")
+        gaps.append("Some smaller tokens received are missing check-up data. Missing checks do not count as a pass.")
     for c in checkups:
         if c["gaps"]: gaps.append(f"For {c['symbol']}, we could not verify: {', '.join(c['gaps'])}.")
     pnl=snap.get("pnl") or {}
@@ -221,7 +229,7 @@ def build(snap, now=None):
     metric("swap_count",swap_count,"trades","data[].attributes.tx_hash","distinct transactions in 7-day window; a routed swap can have several legs"+(" (truncated)" if trunc else ""))
     metric("swap_legs",len(trades),"trades","data[]","reported trade rows (legs)")
     metric("swap_usd",round(sum(priced),2) if priced else None,"trades","data[].attributes.volume_in_usd","sum of reported leg volume; routed swaps can count capital on more than one leg; unpriced excluded")
-    metric("direct_transfers_shown",len(shown),"transfers","data[]","after tx_hash dedupe vs swaps, >=$1 at today's price")
+    metric("direct_transfers_shown",len(shown),"transfers","data[]","after tx_hash dedupe vs swaps, >=$1 at report-time prices")
     metric("swap_transfers_removed",removed,"transfers","data[].attributes.tx_hash","transfers sharing a tx_hash with a swap")
     metric("received_usd_today",round(sum(r['usd_at_todays_price'] for r in ins),2),"transfers","data[].attributes.amount","amount x today's price")
     metric("sent_usd_today",round(sum(r['usd_at_todays_price'] for r in outs),2),"transfers","data[].attributes.amount","amount x today's price")
@@ -241,7 +249,7 @@ def build(snap, now=None):
     dates = f"{start.strftime('%b %-d')} to {end.strftime('%b %-d')}"
     if holdings:
         value = f"{money(total)} across " if total is not None else ""
-        holding_line = f"The wallet now holds {value}{counted(len(holdings), 'token')}"
+        holding_line = f"The returned balances show {value}{counted(len(holdings), 'token')}"
         top = holdings[0]
         if total and top["usd"] and 0 < top["usd"] <= total:
             holding_line += f", led by {top['symbol']} ({top['usd']/total*100:.0f}% of reported value)"
@@ -264,7 +272,7 @@ def build(snap, now=None):
         hero, sub = counted(len(shown), "direct transfer")+" shown", "No swaps loaded"
         activity = f"From {dates}, we found no swaps in the loaded records"
     else:
-        hero, sub = "A quiet week", "No swaps or direct transfers shown"
+        hero, sub = ("Small or unpriced transfers" if transfers else "A quiet week"), "No swaps or direct transfers shown"
         if transfers or trunc or ttrunc:
             activity = f"From {dates}, we found no swaps or direct transfers to display in the loaded records"
         else:
@@ -274,13 +282,13 @@ def build(snap, now=None):
     if ins: bits.append(f"received {money(metrics['received_usd_today']['value'])}")
     if outs: bits.append(f"sent {money(metrics['sent_usd_today']['value'])}")
     if bits:
-        transfer_line = f"The wallet {' and '.join(bits)} across {counted(len(ins)+len(outs), 'direct transfer')} shown at today’s prices"
+        transfer_line = f"The wallet {' and '.join(bits)} across {counted(len(ins)+len(outs), 'direct transfer')} shown at report-time prices"
     elif shown:
         transfer_line = "We could not verify which way the direct transfers went"
     elif trades or transfers:
-        transfer_line = "No direct transfers with a known value of at least $1 appear at today’s prices"
+        transfer_line = "No direct transfers with a known value of at least $1 appear at report-time prices"
     else:
-        transfer_line = "There are no smaller buys to check in these records"
+        transfer_line = "There are no smaller tokens received to check in these records"
 
     heads = sum(c["tier"]=="headsup" for c in checkups)
     if buys:
@@ -293,9 +301,11 @@ def build(snap, now=None):
             result = f"check-up data is missing for {counted(len(buys), 'smaller token')} received"
         transfer_line += f", and {result}"
     sentences = [activity+".", transfer_line+".", holding_line+"."]
-    return {"rules_version":RULES_VERSION,"window":snap["window"],"hero":hero,"hero_sub":sub,
+    report = {"rules_version":RULES_VERSION,"window":snap["window"],"hero":hero,"hero_sub":sub,
         "sentences":sentences,"metrics":metrics,"swaps":swap_rows,"swaps_truncated":trunc,
         "transfers":shown,"all_direct_transfers":trows,"transfers_hidden":hidden,"swap_transfers_removed":removed,
         "holdings":holdings,"holdings_usd":total,"dust_holdings":len(dust),
         "largest_swap_leg":largest_leg,"transfers_truncated":ttrunc,
         "checkups":checkups,"smaller_tokens_bought":len(buys),"all_time_pnl":alltime,"gaps":gaps}
+    report["review"] = reconcile(report, MAJORS)
+    return report
