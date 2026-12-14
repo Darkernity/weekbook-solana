@@ -1,105 +1,91 @@
 # Weekbook — Your Solana week, in plain English
 
-## Judge quick start (synthetic; no API key)
+Weekbook turns a public wallet into a seven-day recap. Read three sentences, check what came in, and take the records with you. No login, wallet connection or signature.
+
+[Live demo](https://weekbook.162-35-56-112.sslip.io/) · [Read a real wallet](https://weekbook.162-35-56-112.sslip.io/?a=J8DF274FN8GHueeaYAAkU4Nk8awP4ZJeVozsJH7ATLxs) · [Earlier video, 2:42](https://youtu.be/ERmV4OLxsrU)
+
+**Why count swaps and legs separately?** In the Dec 4–11, 2026 UTC report below, J8DF…TLxs made **60 swaps across 89 reported legs**. The $20,936 was leg volume. A route can move the same funds through several pools. The report also showed 24 direct transfers. [Powered by CoinGecko API](https://www.coingecko.com/en/api). The link opens a rolling week, so the numbers will change.
+
+![Earlier real-wallet report for J8DF…TLxs showing 60 swaps and 89 reported legs](docs/screenshots/01-active-week.png)
+
+The screenshot and video show an earlier interface. The video predates records CSV and the synthetic example. The public demo may differ from this checkout.
+
+## Read a week
+
+1. Paste a public Solana address or choose a public example. The two addresses were found among traders in Solana pools via CoinGecko on Dec 11, 2026. Activity can change or go quiet.
+2. Follow the first review prompt in the report, then check the largest priced swap leg, direct transfers shown and current holdings. Open **Buy check-up** for smaller tokens or **Holdings now** for balances worth reviewing.
+3. Choose **Records CSV & share** for the transaction file, a link, Markdown, JSON or print/PDF. The share link reveals the wallet address and requests a rolling report. Save JSON for the report you saw.
+
+## Setup and offline tests
+
+Python 3.10+ and its standard library are sufficient. Run from the repository root.
 
 ```sh
 python3 -m unittest discover -s tests -v
 PORT=8404 python3 app.py
 ```
 
-Open http://127.0.0.1:8404/?fixture=1 for a frozen offline example. Data shown
-there is synthetic and does not demonstrate live provider access.
-`/api/demo.csv` downloads synthetic summary metrics without a wallet or API key. `/api/week.csv?address=<solana-address>` remains the live per-record export (swaps and direct transfers), alongside `/api/week`. Neither route substitutes the other on failure.
+For live reads, set `COINGECKO_API_KEY` in the server environment before starting. Use a key with access to the CoinGecko Pro wallet and token endpoints. [`.env.example`](.env.example) documents the settings. Python does not automatically load that file. Keep credentials out of the browser and repository. The client sends the key in the `x-cg-pro-api-key` request header.
 
+- [Local public wallet](http://127.0.0.1:8404/?wallet=J8DF274FN8GHueeaYAAkU4Nk8awP4ZJeVozsJH7ATLxs) · [Buy check-up](http://127.0.0.1:8404/?wallet=J8DF274FN8GHueeaYAAkU4Nk8awP4ZJeVozsJH7ATLxs#checkup) · [Exports](http://127.0.0.1:8404/?wallet=J8DF274FN8GHueeaYAAkU4Nk8awP4ZJeVozsJH7ATLxs#exports). The older `?a=` address parameter still works.
+- [Synthetic example](http://127.0.0.1:8404/?demo=1) · [Sample export](http://127.0.0.1:8404/?demo=1#exports). The older `?fixture=1` still works. [sample_week.json](fixtures/sample_week.json) is fictional and makes no provider calls. It contains one swap leg, one direct transfer and no check-up payload. The missing check is shown explicitly. Its CSV contains **synthetic summary metrics only**.
+- Both routes support `#report`, `#checkup`, `#swaps`, `#transfers`, `#holdings`, `#alltime`, `#sources` and `#exports` after the query.
 
-**Live demo: https://weekbook.162-35-56-112.sslip.io**
+**31 offline tests passed** on this checkout. They cover the report engine, provider error handling, in-memory HTTP requests, CSV text safety, snapshot matching and separation of sample and live data. They do not test a deployed server, browser rendering or real provider access.
 
-Paste any Solana wallet address (no login, no wallet connection, nothing to sign) and get a clear 7-day recap a newcomer can actually read:
+## What the numbers mean
 
-- **Your week in 3 sentences** — actions and holdings only, never invented weekly profit
-- **What you swapped** — distinct swap transactions plus reported legs (a routed swap can have several legs), with Solscan receipts
-- **Money sent & received** — direct transfers only; movements sharing a transaction with a swap are removed so nothing is counted twice, and the bundled-payment caveat is stated
-- **A quick check-up on smaller coins you bought** — up to your 5 biggest smaller-token buys: ease of selling, who holds it, creator controls, how new it is
-- **What you hold now**, **all-time profit & loss (clearly labelled NOT THIS WEEK)**, and **what we couldn't check**
-- Per-number provenance (CoinGecko endpoint, field, fetch time), a snapshot SHA-256 fingerprint, share link, records CSV, Markdown/JSON download, and print/PDF
-
-![Active week](docs/screenshots/01-active-week.png)
-![Home](docs/screenshots/02-home.png)
-![Check-up](docs/screenshots/03-checkup.png)
-
-## Setup
-
-Python 3.10+ standard library only — no dependencies to install.
-
-```bash
-cp .env.example .env   # then export the values, or set them inline:
-COINGECKO_API_KEY=your_key_here PORT=8404 python3 app.py
-# open http://127.0.0.1:8404
-python3 -m unittest discover -s tests -v   # offline tests, no key needed
-```
-
-The API key is read only from the server-side `COINGECKO_API_KEY` environment variable, sent only as the `x-cg-pro-api-key` header, and never logged, returned, or shipped to the browser. Responses are cached for 5 minutes and rate-limited per IP. Upstream failures are returned loudly — sample data is never substituted for live data.
-
-The suite has 19 offline tests, including CSV download and validation using mocked reports.
-
-## Weekbook API
-
-| Endpoint | Response |
-|---|---|
-| `GET /api/health` | Health, rules version, and whether a CoinGecko key is configured |
-| `GET /api/week?address=<solana-address>` | Rolling 7-day report as JSON |
-| `GET /api/week.csv?address=<solana-address>` | UTF-8 transaction records download (`weekbook-<solana-address>-records.csv`) |
-
-Both report endpoints share address validation, the per-IP limit, and the report cache. An invalid address returns HTTP 400 with a JSON error. A week with zero records returns HTTP 200 with just the CSV header.
-
-## Records CSV
-
-Choose **Download records CSV** in the report to get records for your accountant or tax software. This is not tax advice. The export provides transaction data without calculating cost basis, gains, fees, or tax treatment.
-
-The CSV uses the report's rolling 7-day UTC window. It includes each reported swap leg and each loaded direct transfer, including small and unpriced transfers hidden in the dashboard. A routed swap can produce multiple rows with the same transaction hash. Transfers sharing a hash with a loaded swap are excluded, including any separate payments bundled in that transaction. The report's pagination limits apply to the export.
-
-- **Swap `valuation_basis`** is `CoinGecko-reported trade USD`, the trade leg's `volume_in_usd`.
-- **Transfer `valuation_basis`** is `Today's token price`. Its USD value is the amount multiplied by the current token price used when Weekbook generated the report.
-
-Unavailable values and fields that don't apply are empty. Symbol columns use report labels, which can be shortened mints when the symbol is unavailable. Text that resembles a spreadsheet formula is prefixed with an apostrophe.
+- **Activity.** Both feeds use a seven-day UTC window ending at the request minute. Each feed loads up to three pages of 300 requested rows. When another cursor remains, the report and export panel flag a partial week. Unpriced swap legs stay out of volume. A multi-leg route can inflate volume. The largest priced leg compares single loaded rows only.
+- **Direct transfers.** Transfers sharing a loaded swap hash are excluded. A bundled payment can disappear with a swap, and missing hashes or unloaded swaps can leave duplicates. Unmatched swap legs without hashes count separately. Transfers below $1 or without a price are hidden from the main totals. Transfer USD uses prices at report time.
+- **Buy check-up.** Up to five distinct received mints outside SOL, USDC and USDT are ranked by reported leg volume. Intermediate tokens may appear. The checks use current reserves, holder concentration, mint and freeze permissions, and recent pool creation dates. A stale (over 24 hours) or undated holder split is left ungraded. The reserve figure uses reported token reserves where present, otherwise the largest reported pool on page one. Reserves cannot establish executable depth.
+- **Holdings to review.** A positive balance is counted once if its USD value is unavailable or its known reported reserves fall below $25,000. Missing reserves alone do not trigger a flag. These signals cannot prove a token is worthless or unsellable. Holdings use the provider total where supplied, otherwise the sum of known values. Missing valuations stay missing.
+- **Profit and loss.** CoinGecko's PnL feed is cumulative. The separate all-time section shows available realized and unrealized values. Weekbook does not infer seven-day returns.
 
 ## How CoinGecko API is used
 
-CoinGecko API is the entire data layer; removing it removes the product. All calls are live REST calls to the Pro API:
+[Powered by CoinGecko API](https://www.coingecko.com/en/api). CoinGecko supplies all live wallet activity, prices, balances and token details. Weekbook applies its own rules (`weekbook-rules-1.1.0`). Expand **Trace the numbers** or the sources in a check-up to inspect fields, fetch times and formulas.
 
-| Endpoint | What it drives |
+| GET endpoint | Use |
 |---|---|
-| `GET /onchain/networks/solana/wallets/{address}/trades?from&to` (cursor pagination, 3×300 cap, truncation stated) | 7-day swaps, legs, reported volume, smaller-token buys |
-| `GET /onchain/networks/solana/wallets/{address}/transfers?from&to` (cursor pagination) | Direct transfers, deduplicated against swap transaction hashes |
-| `GET /onchain/wallets/{address}/balances?networks=solana` | Current holdings, values, 24h change |
-| `GET /onchain/wallets/{address}/pnl?networks=solana` | Cumulative all-time PnL only — never presented as weekly PnL |
-| `GET /onchain/networks/solana/tokens/{mint}` | Token names, current prices, pool reserves |
-| `GET /onchain/networks/solana/tokens/{mint}/pools` | Pool depth and age for the check-up |
-| `GET /onchain/networks/solana/tokens/{mint}/info` | Holder distribution, mint/freeze authority |
-| `GET /onchain/networks/solana/tokens/{mint}/top_holders` | Holder snapshot freshness |
-
-This goes well beyond a wallet-interface recipe: a frozen UTC 7-day window with local filtering, swap/transfer deduplication with stated caveats, multi-hop leg accounting, plain-English narrative with hard honesty rules (unpriced is never $0, truncated totals say "at least", weekly PnL is refused), a long-tail buy check-up, explicit data gaps, and a verifiable snapshot fingerprint.
-
-Data by CoinGecko API. Check-up labels and thresholds (`weekbook-rules-1.0.0`) are Weekbook's own rules, not CoinGecko fields or ratings.
+| `/onchain/networks/solana/wallets/{address}/trades?from&to` | Swap transactions, legs, volume, smaller buys |
+| `/onchain/networks/solana/wallets/{address}/transfers?from&to` | Direct transfers after comparing transaction hashes |
+| `/onchain/wallets/{address}/balances?networks=solana` | Holdings, current values, 24h price changes and reserves when available |
+| `/onchain/wallets/{address}/pnl?networks=solana` | All-time PnL and available token labels |
+| `/onchain/networks/solana/tokens/{mint}` | Missing names and prices, reported reserves. Up to 60 additional token lookups |
+| `/onchain/networks/solana/tokens/{mint}/pools` | First-page pool reserves and age |
+| `/onchain/networks/solana/tokens/{mint}/info` | Holder distribution and mint/freeze authority fields when present |
+| `/onchain/networks/solana/tokens/{mint}/top_holders` | Fallback timestamp for holder data |
 
 ## How Solana is used
 
-Weekbook is Solana-native: input is a base58 Solana address validated to exactly 32 bytes, all onchain calls use CoinGecko's `solana` network, swaps cover Solana DEXes (PumpSwap, Humidifi, etc.), the check-up inspects Solana-specific mint/freeze authority and SPL holder distribution, majors are matched by mint (wrapped/native SOL, USDC, USDT) not by symbol, and every swap/transfer links to its Solscan receipt. It is deliberately read-only: a weekly summary should never ask a newcomer to connect a wallet or sign anything.
+Weekbook validates a base58 address decoding to 32 bytes and reads Solana activity only. It matches native SOL, wrapped SOL, USDC and USDT by address to avoid symbol collisions. Live records with a transaction hash link to Solscan. Weekbook never requests a wallet connection or a signature.
 
-## Honesty rules
+## API and CSV contract
 
-- The PnL endpoint is cumulative, so weekly profit/loss is intentionally omitted and the all-time card is visually separated and labelled.
-- Transfer dollar values use today's prices (the transfer feed has amounts, not historical prices) and say so.
-- Tiny/unpriced transfers under $1 are hidden from totals with the count disclosed; unpriced holdings are listed without a dollar value.
-- Check-up figures are current observations, not conditions at purchase; stale holder data (>24h) is not scored; "couldn't verify" is never shown as safe.
-- Empty, quiet, invalid, and Ethereum-address inputs all have plain-English states.
+| GET path | Response |
+|---|---|
+| `/api/health` | Version, time, server key configuration flag |
+| `/api/week?address=<public-address>` | Rolling report JSON with visible transfers, source snapshot SHA-256 and coverage gaps |
+| `/api/week.csv?address=<public-address>` | UTF-8 records CSV for the latest loaded week |
+| `/api/demo` | Frozen synthetic report JSON |
+| `/api/demo.csv` | Synthetic metric rows, named `weekbook-synthetic.csv` |
+
+The two live endpoints share validation, an in-memory cache (default 300 seconds) and an IP rate limit (default 30 requests per five minutes). Configure a trusted reverse proxy to overwrite `X-Forwarded-For` and keep the origin private. Missing configuration, provider errors and throttling surface as errors. Weekbook never silently loads sample data. Cancel and the 45-second UI timeout stop the browser wait. Work already in flight on the server may continue.
+
+The dashboard sends `snapshot=<snapshot_sha256>` with records CSV requests. A changed snapshot returns HTTP 409 and asks for a reload. Omitting that optional parameter requests the latest available report. The fingerprint covers source data, not the exported JSON bytes. Invalid addresses return HTTP 400. A week with zero records returns only the CSV header.
+
+Each loaded swap leg has a row, as does each retained direct transfer, **including small and unpriced transfers hidden from the dashboard**. The same pagination and hash exclusions apply. Swap `usd_value` comes from CoinGecko's reported trade volume. Transfer `usd_value` uses the token amount times its price at report time. Missing values stay blank. Text beginning like a spreadsheet formula is escaped. The records response credits CoinGecko API in the HTTP `Link` header and retains the 17-column format. This export omits cost basis, fees, gains calculations and tax treatment.
 
 ## Built during the hackathon
 
-Built from scratch on 11 Dec 2026, during the Long Tail window (1–15 Dec 2026), for the Consumer Apps track. Honest reuse disclosure: the generic CoinGecko client shape (env-only key, loud failures, call trace) and the check-up threshold approach were adapted from TailCheck, our own team's separate AI Agents entry built earlier the same day. The wallet data layer, weekly engine, narrative, deduplication, UI, exports, and tests are new for Weekbook. No pre-December code or product is included.
+Weekbook was built from scratch starting Dec 11, 2026 for the Consumer Apps track. The generic client pattern and the check-up threshold approach were adapted from the team's separate TailCheck entry created during the event. The wallet feeds, weekly narrative, swap/transfer reconciliation, report UI, exports and tests were built for Weekbook. This checkout adds direct report links, loading and recovery controls, the largest leg, holdings review and snapshot-matched downloads. No pre-December product code is included.
 
-Example wallets in the UI are public addresses found as recent traders in trending Solana pools via CoinGecko on 11 Dec 2026; their data is live and keeps changing.
+<details>
+<summary>Earlier home and check-up screenshots</summary>
 
-## License
+![Earlier Weekbook address entry](docs/screenshots/02-home.png)
+![Earlier check-up with token-level source disclosures](docs/screenshots/03-checkup.png)
 
-MIT. Not financial advice.
+</details>
+
+[MIT license](LICENSE). Not financial advice.

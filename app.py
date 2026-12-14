@@ -94,7 +94,9 @@ def week(address, client=None):
     meta={}
     for b in bal.get("balances") or []:
         meta[b.get("address")]={"name":b.get("name"),"symbol":b.get("symbol"),"price_usd":b.get("price_usd"),
-                                "total_reserve_in_usd":b.get("total_reserve_in_usd")}
+                                "total_reserve_in_usd":b.get("total_reserve_in_usd"),
+                                "reserve_source":{"endpoint":ep["balances"],"fetched_at":fetched["balances"],
+                                                  "field":"data.attributes.balances[].total_reserve_in_usd"}}
     for s in pnl.get("token_stats") or []:
         meta.setdefault(s.get("address"),{"name":s.get("name"),"symbol":s.get("symbol")})
     mints=[]
@@ -106,7 +108,12 @@ def week(address, client=None):
         gaps.append(f"{len(need)-60} less-recent tokens were not looked up by name (60-token lookup limit); their addresses are shown shortened.")
         need=need[:60]
     for m,d in c.tokens_parallel(need).items():
-        if d: meta[m]={**(meta.get(m) or {}),**{k:d.get(k) for k in ("name","symbol","price_usd","total_reserve_in_usd","image_url") if d.get(k) is not None}}
+        if not d: continue
+        meta[m]={**(meta.get(m) or {}),**{k:d.get(k) for k in ("name","symbol","price_usd","total_reserve_in_usd","image_url") if d.get(k) is not None}}
+        if d.get("total_reserve_in_usd") is not None:
+            endpoint=f"/onchain/networks/solana/tokens/{m}"
+            fetched_at=next((row["fetched_at"] for row in c.calls if row["endpoint"]==endpoint),None)
+            meta[m]["reserve_source"]={"endpoint":endpoint,"field":"data.attributes.total_reserve_in_usd","fetched_at":fetched_at}
     buys=bought_tokens(tr_w)[:MAX_CHECKUP]; checkups={}
     if buys:
         with ThreadPoolExecutor(max_workers=5) as ex:
@@ -123,7 +130,7 @@ def week(address, client=None):
 
 def offline_demo():
     snapshot = json.loads((ROOT / "fixtures/sample_week.json").read_text())
-    end = datetime.fromisoformat(snapshot["window"]["end"])
+    end = datetime.fromisoformat(snapshot["window"]["end"].replace("Z","+00:00"))
     return {"product": "Weekbook", "demo": True, "address": snapshot["address"],
             "as_of": snapshot["window"]["end"], **build(snapshot, now=end),
             "snapshot_sha256": snapshot_hash(snapshot), "tools_called": [],
@@ -147,6 +154,9 @@ class H(BaseHTTPRequestHandler):
         self.send_response(code); self.send_header("Content-Type",ctype+"; charset=utf-8")
         if filename:
             self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+            if filename.endswith("-records.csv"):
+                # Attribute the source without changing the record columns or the synthetic CSV.
+                self.send_header("Link", '<https://www.coingecko.com/en/api>; rel="via"; title="Powered by CoinGecko API"')
         self.send_header("Content-Length",str(len(b))); self.send_header("X-Content-Type-Options","nosniff")
         self.end_headers(); self.wfile.write(b)
     def json(self,code,obj): self.send_body(code,json.dumps(obj))
@@ -174,7 +184,8 @@ class H(BaseHTTPRequestHandler):
             if u.path=="/api/demo.csv":
                 return self.send_body(200, demo_csv(offline_demo()), "text/csv", filename="weekbook-synthetic.csv")
             if u.path in ("/api/week", "/api/week.csv"):
-                a=(parse_qs(u.query).get("address") or [""])[0].strip()
+                query=parse_qs(u.query)
+                a=(query.get("address") or [""])[0].strip()
                 if a.lower().startswith("0x"):
                     return self.json(400,{"error":"That looks like an Ethereum address (starts with 0x). Weekbook reads Solana wallets only."})
                 if not is_address(a):
@@ -182,6 +193,10 @@ class H(BaseHTTPRequestHandler):
                 if not self.rate_ok(): return self.json(429,{"error":"A lot of people are checking their week right now. Wait a few minutes and try again."})
                 report, hit = self.cached("w:"+a, lambda: week(a))
                 if u.path == "/api/week.csv":
+                    # A download requested from the UI must match the week on screen.
+                    expected=(query.get("snapshot") or [None])[0]
+                    if expected and expected != report.get("snapshot_sha256"):
+                        return self.json(409,{"error":"The week has refreshed. Reload this page before downloading the latest records."})
                     return self.send_body(
                         200, records_csv(report), "text/csv", filename=f"weekbook-{a}-records.csv"
                     )
@@ -189,8 +204,12 @@ class H(BaseHTTPRequestHandler):
                 return self.json(200, {**public_report, "cached": hit})
             return self.json(404,{"error":"not found"})
         except UpstreamError as e:
+            if e.status==429:
+                return self.json(429,{"error":"CoinGecko is limiting requests. Wait a few minutes before trying again."})
+            if e.status==503 and not os.environ.get("COINGECKO_API_KEY"):
+                return self.json(503,{"error":"Live reports are unavailable on this server. You can open the offline example below."})
             return self.json(503 if e.status==503 else 429 if e.status==429 else 502,
-                {"error":"We couldn't reach Solana data right now. Your wallet is fine — our data source didn't respond.","detail":str(e)})
+                {"error":"CoinGecko could not return this report. Please try again later."})
         except Exception as e:
             return self.json(500,{"error":"internal error","detail":type(e).__name__})
 

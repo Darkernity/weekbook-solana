@@ -10,7 +10,7 @@ BASE = os.environ.get("COINGECKO_BASE_URL", "https://pro-api.coingecko.com/api/v
 ADDR_RE = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
 _B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 def is_address(q):
-    if not isinstance(q, str) or not ADDR_RE.match(q): return False
+    if not isinstance(q, str) or not ADDR_RE.fullmatch(q): return False
     n = 0
     for c in q: n = n*58 + _B58.index(c)
     return len(n.to_bytes((n.bit_length()+7)//8, "big") if n else b"") + (len(q)-len(q.lstrip("1"))) == 32
@@ -21,14 +21,30 @@ class UpstreamError(Exception):
 class NotFound(UpstreamError): pass
 def now_iso(): return datetime.now(timezone.utc).isoformat().replace("+00:00","Z")
 
+def _valid_activity(row):
+    if not isinstance(row,dict) or not isinstance(row.get("attributes"),dict):
+        return False
+    timestamp=row["attributes"].get("block_timestamp")
+    if not isinstance(timestamp,str):
+        return False
+    try:
+        parsed=datetime.fromisoformat(timestamp.replace("Z","+00:00"))
+        if parsed.tzinfo is None:
+            return False
+        parsed.astimezone(timezone.utc)  # Ensure the UTC instant is representable.
+        return True
+    except (ValueError, OverflowError):
+        return False
+
 class Client:
     def __init__(self, key=None, timeout=30):
         self.key = key if key is not None else os.environ.get("COINGECKO_API_KEY","")
         self.timeout = timeout; self.calls = []
     def get(self, path):
         if not self.key: raise UpstreamError(503, path, "(COINGECKO_API_KEY not configured)")
-        req = urllib.request.Request(BASE+path, headers={"x-cg-pro-api-key": self.key,
+        req = urllib.request.Request(BASE+path, headers={
             "accept":"application/json", "user-agent":"Weekbook/1.0"})
+        req.add_unredirected_header("x-cg-pro-api-key", self.key)
         t0=time.time()
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
@@ -53,7 +69,10 @@ class Client:
             p = f"{base_path}{sep}per_page={per_page}"
             if cursor: p += "&cursor=" + urllib.parse.quote(cursor, safe="")
             d = self.get(p); pages += 1
-            rows += [r.get("attributes") or {} for r in (d.get("data") or [])]
+            page = d.get("data") if isinstance(d,dict) else None
+            if not isinstance(page,list) or not all(_valid_activity(r) for r in page):
+                raise UpstreamError(502,base_path.split("?")[0],"(invalid activity feed)")
+            rows += [r["attributes"] for r in page]
             cursor = (d.get("meta") or {}).get("next_cursor")
             if not cursor: return rows, False, pages
         return rows, True, pages
