@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from unittest.mock import patch
 
 
 def check(request):
@@ -32,6 +33,39 @@ def check(request):
         print(status, path.split("?")[0], len(data), "bytes")
 
 
+def phase_two(read, send):
+    import app
+    import quotes
+    from test_snapshots import synthetic_report, WEEK
+    from test_quotes import BODY
+    home = read("/")[2]
+    assert b'#draft?mint=' in home and b'&amount_atomic=' in home and b'Share current story' in home
+    assert b'/api/quote' in read("/llms.txt")[2]
+    assert "post" in json.loads(read("/api/openapi.json")[2])["paths"]["/api/cleanup-plan"]
+    assert read("/static/share.png")[2] == (app.ROOT / "static/share.png").read_bytes()
+    report = synthetic_report()
+    ref = {"address": report["address"], "snapshot_sha256": report["snapshot_sha256"]}
+    with patch("app.week", return_value=report), patch("quotes.read_once", return_value=(200, BODY)) as upstream:
+        assert read(WEEK)[0] == 200
+        records = read("/api/week.csv?address="+ref["address"])[2]
+        status, plan = send("/api/cleanup-plan", ref)
+        assert status == 200 and plan["rows"][0]["group"] == "quotable"
+        status, meta = send("/api/snapshots", ref)
+        assert status == 200
+        app.CACHE.clear()
+        key = {"snapshot_id":meta["id"]}
+        saved = "/api/snapshots/"+meta["id"]
+        assert read(saved+".csv")[2] == records
+        assert json.loads(read(saved)[2])["snapshot"]["id"] == key["snapshot_id"]
+        assert send("/api/cleanup-plan",key) == (200,plan)
+        upstream.assert_not_called()
+        status, quote = send("/api/quote", {**key, "mint":plan["rows"][0]["mint"]})
+        assert status == 200 and quote["output_usdc"] == "12.340056"
+        upstream.assert_called_once()
+        assert upstream.call_args.args[0].startswith(quotes.DEFAULT_URL+"?")
+    print("PASS · injected rolling report, same CSV, saved snapshot, plan, one injected Jupiter indication")
+
+
 def exercise(in_process):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     import app
@@ -40,24 +74,34 @@ def exercise(in_process):
         app.STORE = app.Store(Path(folder) / "empty.sqlite3")
         if in_process:
             print("In-process HTTP handler only")
+            from test_snapshots import post
             check(get)
+            phase_two(get, post)
             return
         with ThreadingHTTPServer(("127.0.0.1", 0), app.H) as server:
             print("Local HTTP listener", server.server_address)
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
 
-            def read(path):
+            def read(path, body=None):
                 conn = HTTPConnection(*server.server_address, timeout=4)
                 try:
-                    conn.request("GET", path)
+                    if body is None:
+                        conn.request("GET", path)
+                    else:
+                        conn.request("POST", path, json.dumps(body), {"Content-Type":"application/json"})
                     response = conn.getresponse()
                     return response.status, response.headers, response.read()
                 finally:
                     conn.close()
 
+            def send(path, body):
+                status, _, data = read(path, body)
+                return status, json.loads(data)
+
             try:
                 check(read)
+                phase_two(read, send)
             finally:
                 server.shutdown()
                 thread.join()

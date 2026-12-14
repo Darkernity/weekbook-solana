@@ -2,7 +2,9 @@
 import http.client
 import json
 import re
-from collections import defaultdict
+import threading
+import time
+from collections import Counter, defaultdict, deque
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode, urlsplit
 
@@ -10,6 +12,7 @@ from coingecko import is_address, now_iso
 from engine import MAJORS
 
 USDC = next(m for m, symbol in MAJORS.items() if symbol == "USDC")
+DEFAULT_URL = "https://lite-api.jup.ag/swap/v1/quote"
 TIMEOUT = 3
 MAX_RESPONSE = 128 * 1024
 
@@ -54,6 +57,8 @@ def attach_amounts(holdings, balances):
         if len(rows) != 1 or not (holding.get("amount") or 0) > 0:
             continue
         row = rows[0]
+        if row.get("network", "solana") != "solana":
+            continue
         atoms = uint(row.get("balance_raw"), 2**64 - 1)
         decimals = uint(row.get("decimals"), 255)
         if not atoms or decimals is None:
@@ -73,7 +78,7 @@ def read_once(url):
     try:
         conn.request("GET", parsed.path + "?" + parsed.query, headers={"Accept": "application/json"})
         with conn.getresponse() as response:
-            if response.status != 200:
+            if response.status not in (200, 400):
                 return response.status, None
             body = response.read(MAX_RESPONSE + 1)
             if len(body) > MAX_RESPONSE:
@@ -87,29 +92,114 @@ def unknown(reason):
     return {"status": "unknown", "reason": reason}
 
 
-def indication(report, mint, configured_url, transport=None):
-    url = endpoint(configured_url)
-    if not url:
-        return unknown("Read-only quotes are not configured.")
-    matches = [h for h in report["holdings"] if h.get("mint") == mint]
-    if (not is_address(mint) or mint == USDC or len(matches) != 1
+def eligible(holding, frequencies, report, enabled):
+    mint = holding.get("mint")
+    if not enabled:
+        return "Read-only quotes are not configured."
+    if (not is_address(mint) or mint == USDC or frequencies[mint] != 1
             or report.get("demo") or report.get("synthetic") or report.get("replay")):
-        return unknown("No unique eligible holding in this report.")
+        return "No unique eligible holding in this report."
+    if (not uint(holding.get("amount_atomic"), 2**64 - 1)
+            or uint(holding.get("decimals"), 255) is None or (holding.get("amount") or 0) <= 0):
+        return "Exact atomic amount or decimals unavailable."
+    return None
+
+
+def plan(report, configured_url):
+    """Project the report only. No quote, wallet refresh or persistent choices."""
+    enabled = bool(endpoint(configured_url))
+    counts = Counter(h.get("mint") for h in report["holdings"])
+    rows = []
+    for i, holding in enumerate(report["holdings"]):
+        mint = holding.get("mint")
+        gap = eligible(holding, counts, report, enabled)
+        if mint in MAJORS:
+            group, reason = "keep", "SOL, USDC and USDT are excluded by default."
+        elif (holding.get("amount") or 0) <= 0:
+            group, reason = "unknown", "No verified positive balance."
+        elif not (holding.get("usd") or 0) > 0 and not (holding.get("price_usd") or 0) > 0:
+            group, reason = "unpriced", "No positive USD value or price on the balance page."
+        elif gap:
+            group, reason = "unknown", gap
+        else:
+            group, reason = "quotable", "Exact report amount available. Route unchecked."
+        rows.append({"index": i, "mint": mint, "group": group, "reason": reason,
+                     "can_quote": not gap and group != "keep", "quote_gap": gap})
+    return {"rows": rows, "snapshot_sha256": report["snapshot_sha256"],
+            "balance_fetched_at": report["review"]["balance_fetched_at"],
+            "balances_available": report["review"]["balances_available"], "balance_page_limit": 1}
+
+
+class QuoteGate:
+    """One provider call at a time. Reuse timestamps, including across report views."""
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.lock = threading.Lock()
+        self.recent = deque()
+        self.cache = {}
+        self.resume = 0
+        self.busy = False
+
+    def get(self, key, fetch):
+        with self.lock:
+            now = self.clock()
+            while self.recent and self.recent[0] <= now - 300:
+                self.recent.popleft()
+            self.cache = {k: item for k, item in self.cache.items() if item[0] > now}
+            if key in self.cache:
+                return {**self.cache[key][1], "cached": True}
+            if self.busy or now < self.resume or len(self.recent) >= 30:
+                return unknown("Provider requests paused. Try later.")
+            self.recent.append(now)
+            self.busy = True
+        try:
+            result = fetch()
+            success = result["status"] == "ok"
+            with self.lock:
+                now = self.clock()
+                self.cache[key] = (now + (30 if success else 60), result)
+                if not success and result.get("code") != "no_route":
+                    self.resume = now + (300 if result.get("provider_status") == 429 else 30)
+            return {**result, "cached": False}
+        finally:
+            with self.lock:
+                self.busy = False
+
+
+def indication(report, mint, configured_url, transport=None, *, gate=None):
+    url = endpoint(configured_url)
+    matches = [h for h in report["holdings"] if h.get("mint") == mint]
+    if not matches:
+        return unknown("No matching holding in this report.")
     holding = matches[0]
-    amount = uint(holding.get("amount_atomic"), 2**64 - 1)
-    decimals = uint(holding.get("decimals"), 255)
-    if not amount or decimals is None or (holding.get("amount") or 0) <= 0:
-        return unknown("Exact atomic amount or decimals unavailable.")
+    reason = eligible(holding, {mint: len(matches)}, report, bool(url))
+    if reason:
+        return unknown(reason)
+    amount = uint(holding["amount_atomic"], 2**64 - 1)
+    decimals = uint(holding["decimals"], 255)
+
+    def fetch():
+        return _fetch(url, mint, amount, decimals, transport)
+
+    return gate.get((url, mint, amount, decimals), fetch) if gate else fetch()
+
+
+def _fetch(url, mint, amount, decimals, transport):
     query = urlencode({"inputMint": mint, "outputMint": USDC, "amount": amount})
     try:
         status, data = (transport or read_once)(url + "?" + query)
+        if (status in (200, 400) and isinstance(data, dict)
+                and data.get("errorCode") in ("COULD_NOT_FIND_ANY_ROUTE", "NO_ROUTES_FOUND")
+                and not data.get("routePlan") and not data.get("outAmount")):
+            return {**unknown("Provider reported no route for this amount."), "code": "no_route"}
         if status != 200:
-            return unknown(f"Quote provider returned HTTP {status}.")
-        if not isinstance(data, dict) or data.get("error"):
+            return {**unknown(f"Quote provider returned HTTP {status}."), "provider_status": status}
+        if (not isinstance(data, dict) or data.get("error") or data.get("errorCode")
+                or data.get("swapMode", "ExactIn") != "ExactIn"):
             return unknown("No usable quote returned.")
         route = data.get("routePlan")
         if not isinstance(route, list) or not route or not all(isinstance(r, dict) and r for r in route):
-            return unknown("No route returned.")
+            return unknown("No verifiable route data returned.")
         out = uint(data.get("outAmount"), 2**64 - 1)
         if (not out or data.get("outputMint") != USDC or data.get("inputMint") != mint
                 or uint(data.get("inAmount"), 2**64 - 1) != amount):

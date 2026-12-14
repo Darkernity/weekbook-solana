@@ -73,7 +73,7 @@ class IsolatedHTTP(unittest.TestCase):
         self.week = Mock(return_value=self.report)
         overrides = patch.multiple(app, STORE=self.store, HITS=defaultdict(deque), CACHE={},
                                    RATE=30, SAVE_RATE=30, QUOTE_RATE=10, CACHE_TTL=300,
-                                   week=self.week, QUOTE_URL=None)
+                                   week=self.week, QUOTE_URL=None, QUOTE_GATE=app.quotes.QuoteGate())
         overrides.start()
         self.addCleanup(overrides.stop)
         self.assertEqual(get(WEEK)[0], 200)

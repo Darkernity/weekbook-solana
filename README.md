@@ -12,14 +12,27 @@ These are historical observations from **J8DF…TLxs at 2026-12-14 01:49:18 UTC*
 
 ![Deployed saved snapshot from 2026-12-14 08:01:51 UTC, marked Not live, with 78 swaps and 108 reported legs](docs/screenshots/05-snapshot.png)
 
+**In this checkout** · [Share stories](#share-a-story-or-the-whole-set) · [Cleanup plan and Jupiter](#read-only-cleanup-plan-and-jupiter). The dated deployment evidence below predates these additions.
+
 ## Try one question in 30 seconds
 
 1. Open **Active week** on a configured server. No sign-in, wallet connection or signature. The [public rolling example](https://weekbook.162-35-56-112.sslip.io/?a=J8DF274FN8GHueeaYAAkU4Nk8awP4ZJeVozsJH7ATLxs) and [earlier video](https://youtu.be/ERmV4OLxsrU) are live; the earlier video predates the snapshot work.
 2. In **Your week, day by day**, follow **Trace** or pick a flagged day and **Review** a mint. Count the legs under one signature. Weekbook chooses a group from the loaded data, preferring a multi-leg example. Quiet weeks point you to the available records or balances.
 3. Compare **Holding value**, **Token reserves** and **Top 10 share**. Open the Solscan mint or a related receipt, or continue in TailCheck. Mark the item viewed or ignored. **Find in CSV** downloads the full file and gives the matching row numbers.
-4. **Share week → Save snapshot & copy link** freezes that report for seven days. A second reader can open the identical window and download the original CSV. The image and text show the check count **and** the number of smaller tokens received, plus the data source, times and repeat-counting warning.
+4. **Share story → Save snapshot & copy story link** freezes that report for seven days. A second reader can open the identical window and download the original CSV. The image and text show the check count **and** the number of smaller tokens received, plus the data source, times and repeat-counting warning.
 
 **Deployed snapshot evidence.** On 2026-12-14 the public server generated the public example uncached at **08:01:51 UTC** (78 swap groups, 108 legs, 235 CSV lines including the header), explicitly saved it, and returned the same ID on a repeat save. After a service restart, the snapshot link reopened the identical window and report marked **Not live**, and its CSV was byte-for-byte identical (SHA-256 `4d83a27051308816762e3c0fcf7e36cb80cbb93054c35e3925dafc285de03440`); a fresh rolling report then succeeded at 08:02:19 UTC. The snapshot expires 2026-12-21 08:01:51 UTC, so this is a dated deployment check, not a permanent link. Read-only exit quotes were **not** enabled or verified in this deployment (`quote_enabled=false`).
+
+## Verified on the live server, 2026-12-14 (UTC)
+
+- The public example regenerated uncached at 11:32:36 UTC: **78 swap groups, 108 legs, 13 holdings**, 39 of 40 upstream calls HTTP 200 (one 404 kept visible). The cleanup plan grouped 13 rows into 7 quotable, 2 keep (SOL/USDC) and 4 unpriced.
+- **One real read-only quote in the product:** 10,528 ANT atoms (0.010528 ANT, the exact reported balance) returned **1.236012 USDC** at 11:32:51 UTC after pair, atomic-input, route and positive-output checks. A second in-page quote at 12:42:01 UTC returned 1.232524 USDC for the same exact amount. Other rows were not quoted and stay unknown; a quote is an indication at a moment, not proceeds. Separately, the TailCheck draft pipeline simulated an unsigned ANT order successfully in a test harness (mainnet `simulateTransaction`, slot 481409181), while ANT's fresh risk decision itself paused on a supply conflict — so the product gate would stop it. Nothing was signed, sold or closed.
+- An explicitly saved snapshot reopened marked **Not live** with the identical window and byte-identical CSV (235 lines); snapshots expire after seven days.
+- **75 offline tests** pass in an empty environment. No account, wallet connection or signature. We claim no real users or retention.
+
+![Live public week, 2026-12-14: 78 swaps, 108 legs, story cards](docs/screenshots/08-live-week.png)
+
+![In-page read-only ANT quote, 2026-12-14 12:42 UTC: 0.010528 units to 1.232524 USDC, no trade placed](docs/screenshots/07-ant-quote.png)
 
 ### Why open Weekbook?
 
@@ -37,6 +50,8 @@ Python 3.10+ with SQLite and a browser are sufficient. The app uses the standard
 ```sh
 python3 -B -m unittest discover -s tests -v
 python3 -B tests/smoke_local.py
+# HTTP handlers over memory streams on hosts without loopback access
+python3 -B tests/smoke_local.py --in-process
 python3 -B app.py
 ```
 
@@ -88,6 +103,7 @@ The later CSV had SHA-256 `18b98b5522ebbcf0371a6a06aad5144195f07ae606006b63fe05d
 | `GET /api/week.csv?address=…&snapshot=…` | A changed fingerprint returns 409. Omitting the fingerprint requests the latest available file. This guard alone never archives a week. |
 | `POST /api/snapshots` | JSON containing only `address` and `snapshot_sha256`. A fresh server cache match is required. A stale reference returns 409 without fetching another report. Success returns `id`, `saved_at` and `expires_at`. |
 | `GET /api/snapshots/{id}` and `GET /api/snapshots/{id}.csv` | The saved report with snapshot metadata and the exact stored CSV. The page uses `/?snapshot={id}`. |
+| `POST /api/cleanup-plan` | Send only `address` and `snapshot_sha256`, or only `snapshot_id`. Returns the matching fingerprint, balance time, coverage and ordered per-holding eligibility rows. The UI groups these with per-mint indication results. |
 | `POST /api/quote` | A mint plus either the rolling report reference or `snapshot_id`. Client amounts, destinations and provider URLs are rejected. |
 
 Public report JSON omits `all_direct_transfers`. The `review` object preserves group indices and omitted transfer positions. The 17-column UTF-8 CSV includes every loaded leg and retained direct transfer. Text resembling a spreadsheet formula is escaped. Transfer values refer to the original report time even when a saved file is downloaded later. Exports omit tax treatment and cost basis.
@@ -96,14 +112,44 @@ Public report JSON omits `all_direct_transfers`. The `review` object preserves g
 
 [snapshots.py](snapshots.py) stores full JSON and the CSV bytes together in SQLite. It uses a random 128-bit ID, a unique source fingerprint and a digest of the stored content. Retries while the report is cached reuse the ID and original expiry. Each save is limited to 4 MiB combined, with 500 rows and 256 MiB of payload overall. Oversized saves return 413 and a full store returns 507. Storage errors return 503 independently of live reads. Saved weeks expire after seven days. The service deletes due rows at startup, on access and on a timer. After downtime, expired records are removed before serving them. Copies already downloaded remain with their recipients.
 
-Use a private persistent directory for `WEEKBOOK_SNAPSHOT_DB` (default `state/snapshots.sqlite3` beside the app). The service needs directory write access for SQLite journals. Restrict the directory to 0700 and the file to 0600. Keep the origin private and have the trusted proxy **overwrite** `X-Forwarded-For`. This is a single-process design with a 300-second rolling cache. Default per-IP budgets per five minutes are 30 rolling JSON/CSV requests combined, 30 snapshot reads, six save attempts and ten quote attempts. The budgets are independent and reset on process restart.
+Use a private persistent directory for `WEEKBOOK_SNAPSHOT_DB` (default `state/snapshots.sqlite3` beside the app). The service needs directory write access for SQLite journals. Restrict the directory to 0700 and the file to 0600. Keep the origin private and have the trusted proxy **overwrite** `X-Forwarded-For`. This is a single-process design with a 300-second rolling cache. Default per-IP budgets per five minutes are 30 rolling JSON/CSV requests combined, 30 snapshot reads, 30 plan requests, six save attempts and ten quote attempts. The budgets are independent and reset on process restart.
 
-## Optional read-only quote
+## Share a story or the whole set
 
-**Off by default.** No Jupiter host, provider limit or live response was verified for this checkout. [quotes.py](quotes.py) has no default URL. Before enabling, check the official documentation for the current read-only endpoint, access requirements, rate policy and response units. Perform one authorized read-only GET with an exact amount, verify the result, then set `JUPITER_QUOTE_URL` only if the contract matches. This adapter accepts a credential-free HTTPS URL ending in a `quote` path segment without query parameters. If verification fails, leave it unset.
+[Try the busiest-day story](http://127.0.0.1:8404/?demo=1&story=day) in the fixed example. Cards follow the available receipts. The set can contain a weekly summary, busiest 24 hours, largest priced leg, smaller tokens and received mints still held. Swipe, use the arrow keys or choose a progress marker. Select a card to inspect its records.
 
-The adapter accepts a unique positive holding with an explicit integer `balance_raw` and `decimals` matching the returned balance. **Availability of these fields on the live feed remains unverified.** The report preserves `amount_atomic` as a string. No floating-point balance is converted back to atoms. Missing precision, a missing route, a timeout, 403, 429 or an invalid response means **unknown**.
+**Share story** previews the current card. Switch cards with the numbered illustrations inside the dialog. Download its 1200 × 1040 PNG or every available card as one numbered ZIP. On supported devices the share sheet can receive all PNGs. The images and text abbreviate the address, retain report time and mark synthetic or saved material. File creation happens locally. Image files contain no snapshot link. If file sharing fails, use the ZIP or text summary.
 
-**Check read-only quote** requests one current indication for that report's quantity. The outgoing GET contains only `inputMint`, `outputMint` (Solana USDC) and `amount`. There is a three-second connection/read timeout with no retries or redirects. Check the displayed conversion, timestamp and, when supplied, the provider's raw `priceImpactPct`. The quote stays separate from the saved week. There is no wallet parameter, transaction building, signing, custody or execution.
+**Save snapshot & copy story link** explicitly saves a rolling week under the same seven-day sharing policy as the original export. The dialog copies `/?snapshot=<id>&story=held`, for example. A selected 24-hour period adds `&day=0` through `&day=6`. A busiest-day card uses its own interval. The separate Exports link opens the complete report. Card selection uses stable names `week`, `day`, `leg`, `token` and `held`. Reopening rebuilds the deck from stored records without a live wallet request. If a card is unavailable the page discloses that and shows the report. Missing or expired snapshots never fall back to a rolling week. Sharing an individual story link gives access to the **entire saved report and CSV**, including the wallet address.
+
+## Share a story or check an unsigned draft
+
+The card header, day summary and export section open the same share dialog. Public previews use a fixed 1200 × 630 illustration. It contains no wallet information or invented results. The link grants access to the whole saved week. Use a locally exported card when you only want to share the picture.
+
+**Check unsigned draft** appears only on unique, priced, quote-eligible cleanup rows with an exact positive atomic amount. Kept rows, missing precision, unknown and no-route indications, synthetic examples and replays have no draft link. Existing preflight and Lite V1 indication paths are unchanged. Selecting the new link opens TailCheck with just `#draft?mint=…&amount_atomic=…` and a no-referrer policy. It never includes the wallet, snapshot ID or report fingerprint. The receiving page removes the fragment parameters after reading them. Anyone with the original link can see the amount. No wallet balance is refreshed. Verify the amount, especially in a saved week. Enter a public address only in TailCheck. A fresh decision there can stop the request before any order. No trading, account closure, signing or broadcast in Weekbook.
+
+On Dec 14, 2026 at 11:32:51 UTC the deployed Lite adapter returned one observed ANT indication for 10528 atoms (0.010528 ANT) of 1.236012 USDC. The corresponding plan had seven quotable rows, two kept and four unpriced. That point-in-time response does not establish today's liquidity or validate the new handoff. The new link was tested locally with synthetic data. Discover the API via [OpenAPI](http://127.0.0.1:8404/api/openapi.json) and [llms.txt](http://127.0.0.1:8404/llms.txt).
+
+## Read-only cleanup plan and Jupiter
+
+Choose **Cleanup plan** in the report and group the holdings. Grouping reads one balance page from the selected report, with no wallet refresh or Jupiter calls. It preserves each row, even repeated symbols. The plan is independent of the check-up rules. Any keep choices and quotes are temporary and excluded from saved reports.
+
+| Group | Meaning |
+|---|---|
+| Keep | SOL, USDC and USDT by mint, plus rows you explicitly keep in this view. Undo restores the previous group. |
+| Quote eligible | A unique, positive holding with a verified atomic quantity can be checked. Only a timestamped indication counts in the sum. |
+| Unpriced | No positive USD value or unit price on the balance page. An exact quantity may still be submitted for a read-only check. |
+| No route | Jupiter explicitly returned `NO_ROUTES_FOUND` or `COULD_NOT_FIND_ANY_ROUTE` for this quantity. The quote remains unknown. [Routing errors](https://developers.jup.ag/docs/swap/v1/common-errors) |
+| Unknown | Insufficient quantity evidence, an ambiguous holding, disabled provider, timeout, access failure, throttling or an unverified response. A missing route field alone cannot establish no route. |
+
+Choose **Get quote** on one row or check up to three unchecked amounts in order, with a pause between requests. A provider failure stops the batch. The total adds validated USDC output in integer millionths and excludes kept rows. When no indication qualifies the total is blank. Separate observations at different times cannot establish combined proceeds. **Trade preflight** opens the TailCheck project with only the mint prefilled. Enter a USD amount there to inspect a separate model estimate and research pause decision.
+
+[quotes.py](quotes.py) defaults to `https://lite-api.jup.ag/swap/v1/quote` when `JUPITER_QUOTE_URL` is **unset**. An explicit blank or invalid URL disables lookups. Operators can supply a verified, credential-free HTTPS endpoint ending in `/quote` without a query or fragment. An older environment file may explicitly set a blank value. Health and report `quote_enabled` indicate configuration only.
+
+**Recheck before relying on current availability.** [Jupiter's V1 documentation](https://developers.jup.ag/docs/api-reference/swap/v1/quote) describes a legacy interface, shows a different host with an API key and points to V2. The Dec 14 11:32 UTC check above is historical. Tests in this checkout use injected responses. A retired or restricted Lite endpoint returns unknown. No automatic host switching or credential handling is implemented.
+
+Only a unique positive holding with an explicit unsigned `balance_raw` and `decimals` matching the supplied balance gets an `amount_atomic` string. No float is converted back to atoms. See [CoinGecko's balance schema](https://docs.coingecko.com/reference/wallet-token-balances). Old snapshots missing precision remain ineligible. Exact input mint, output mint, input amount, nonempty route and positive integer output must match. The server sends one GET containing only `inputMint`, `outputMint` (Solana USDC) and `amount`. It never sends the wallet, snapshot ID or a key. The UI shows quote time separately from report time and displays the raw optional `priceImpactPct`.
+
+The transport has a three-second socket timeout, a 128 KiB response limit, no redirects and no retries. Per process, one upstream request may be outstanding and at most 30 may start in five minutes. Matching indications retain their original timestamp for 30 seconds. Unknown results cache for 60 seconds. Provider failures pause new requests for 30 seconds, or five minutes after HTTP 429. A confirmed no-route result affects only that quantity. There is no transaction building, signing, custody, account closing or execution.
 
 [MIT license](LICENSE) · Read-only research. No financial advice.
