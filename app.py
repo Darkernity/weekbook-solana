@@ -26,6 +26,27 @@ STORE = Store(os.environ.get("WEEKBOOK_SNAPSHOT_DB") or ROOT / "state" / "snapsh
 QUOTE_URL = quotes.endpoint(os.environ.get("JUPITER_QUOTE_URL", quotes.DEFAULT_URL))
 QUOTE_GATE = quotes.QuoteGate()
 SAVED = threading.Event()
+ACTIVE_WEEK = "J8DF274FN8GHueeaYAAkU4Nk8awP4ZJeVozsJH7ATLxs"
+
+
+def active_week_status():
+    """A cache hint for the fixed, published example. No scan, lookup or wallet parameter."""
+    with LOCK:
+        item = CACHE.get("w:" + ACTIVE_WEEK)
+        if not item or not 0 <= time.time() - item[0] < CACHE_TTL:
+            return None
+        report = item[1]
+        if (not isinstance(report, dict) or report.get("address") != ACTIVE_WEEK
+                or any(report.get(k) for k in ("demo", "synthetic", "replay", "snapshot"))
+                or not isinstance(report.get("swaps"), list)):
+            return None
+        stamp = report.get("as_of")
+        try:
+            if not isinstance(stamp, str) or not datetime.fromisoformat(stamp.replace("Z", "+00:00")).tzinfo:
+                return None
+        except ValueError:
+            return None
+        return {"as_of": stamp, "loaded_legs": len(report["swaps"])}
 
 
 def prune_memory(now):
@@ -314,6 +335,7 @@ class H(BaseHTTPRequestHandler):
             if u.path=="/api/health":
                 return self.json(200,{"ok":True,"product":"Weekbook","rules_version":RULES_VERSION,
                     "quote_enabled":bool(QUOTE_URL),
+                    "active_week_cache":active_week_status(),
                     "coingecko_key_configured":bool(os.environ.get("COINGECKO_API_KEY")),"time":now_iso()})
             if u.path=="/api/demo":
                 return self.json(200, offline_demo())

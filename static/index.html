@@ -519,6 +519,28 @@ body{background:white;color:black;font-size:var(--meta)}.noprint,#landing,dialog
  .plan-key>*{padding:6px 9px}
  #cleanup .line .act{width:100%}
 }
+/* Public example and local plan share the existing type ramp. */
+.week-path{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+.week-path button,.week-path a{display:flex;align-items:center;justify-content:center;gap:6px;
+ padding:8px 5px;border-radius:9px;font-size:var(--small);font-weight:500;color:#41338e;
+ background:var(--tint);min-height:44px}
+.week-path span{color:var(--accent);font-family:var(--mono);font-size:var(--meta)}
+.week-path :is(button,a):hover{background:#e3defe;text-decoration:none}
+#entry-health{min-height:20px;margin-top:14px}
+.plan-gate{display:block;margin-bottom:4px;font-weight:500;color:#4936b4}
+.plan-gate.blocked{color:#983d18}
+.plan-gate.unknown{color:var(--sub)}
+.plan-gate.keep{color:#19695e}
+.dry-totals{display:flex;gap:8px 24px;flex-wrap:wrap;margin:8px 0;color:var(--sub)}
+.dry-totals b{color:var(--ink)}
+.dry-tools{border-bottom:1px solid var(--line);padding-bottom:14px}
+.plan-row>div,.dry-totals>span,.week-path>*{min-width:0;overflow-wrap:anywhere}
+@media (max-width:640px){
+ .week-path button,.week-path a{flex-direction:column;gap:3px;line-height:16px;text-align:center}
+ .dry-tools .ghost{width:100%}
+ #story-picker button{padding:0 3px}
+ #story-picker .print-art{opacity:.5}
+}
 </style>
 </head>
 <body>
@@ -579,7 +601,13 @@ body{background:white;color:black;font-size:var(--meta)}.noprint,#landing,dialog
 <div id="intro-text">
 <div class="over inline topic"><i data-i="calendar"></i>7-day wallet recap</div>
 <h1>Your Solana week,<br><em>in stories.<svg viewBox="0 0 310 12" preserveAspectRatio="none" aria-hidden="true"><path fill="#ffc473" d="M1 10Q82-8 298 5q24 7-10 6C201 7 110 6 1 12Z"/></svg></em></h1>
-<p class="lede">See your busiest day, follow an unfamiliar token and check what you still hold. Tap any story for the receipts.</p>
+<p class="lede">Trace a token through a swap. Check what you still hold and preview a cleanup plan without signing.</p>
+<p id="entry-health" class="muted" role="status" data-health>Public example · Service status unknown</p>
+<nav class="week-path" aria-label="Explore the public wallet in 60 seconds">
+ <button data-start="#report"><span>01</span>Active week</button>
+ <button data-start="#cleanup"><span>02</span>Dry run</button>
+ <button data-start="#share"><span>03</span>Share a card</button>
+</nav>
 <form id="reader">
 <i data-i="wallet"></i><input id="addr" aria-label="Public Solana wallet address" placeholder="Paste a public Solana address" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="64">
 <button class="act" id="go">Read my week <i data-i="arrow"></i></button>
@@ -924,6 +952,42 @@ function storyCards(d,days){
    detail:`Among reviewed mints, the balance page shows ${num(h.balance.amount)} ${label}.`,
    time:timeOf(d.review.balance_fetched_at),href:'#token-'+key(h.mint),cta:'Inspect '+label});
  }
+ // Compare only complete signature groups. A missing signature can turn one
+ // multi-leg route into several apparent single-leg transactions.
+ const groups=d.review.transactions;
+ const linked=groups.flatMap(g=>g.legs);
+ const complete=groups.length===swaps&&linked.length===legCount&&new Set(linked).size===legCount&&
+  new Set(groups.map(g=>g.tx_hash)).size===groups.length&&groups.every(g=>
+   typeof g.tx_hash==='string'&&g.tx_hash.trim()&&g.legs.length&&g.legs.every(i=>d.swaps[i]?.tx_hash===g.tx_hash));
+ const multi=groups.filter(g=>g.legs.length>1);
+ if(complete&&multi.length&&multi.length<groups.length){
+  cards.push({kind:'routes',label:'Routes',value:num(multi.length),
+   title:'multi-leg '+(multi.length===1?'swap':'swaps'),
+   detail:`${count(groups.length-multi.length,'single-leg swap')}. ${groups.length} loaded signatures in all.`,
+   time:weekRange,href:'#swaps',cta:'Compare transactions'});
+ }
+ // Receiving and sending a mint within a single signature does not imply a sale.
+ if(d.review.balances_available&&validTime(d.review.balance_fetched_at)){
+  const passes=[];
+  for(const t of received){
+   if(t.balance.status!=='not_returned'||t.balance.matches!==0||d.holdings.some(h=>h.mint===t.mint))continue;
+   for(const a of t.appearances){
+    const g=groups[a.group];
+    if(a.both_sides!==true||!g?.tx_hash||g.legs.length<2)continue;
+    const legs=g.legs.map(i=>d.swaps[i]);
+    if(legs.every(l=>l?.tx_hash===g.tx_hash)&&legs.some((l,i)=>l.to_mint===t.mint&&
+      legs.some((out,j)=>i!==j&&out.from_mint===t.mint)))passes.push({t,g,index:a.group});
+   }
+  }
+  const pass=passes.sort((a,b)=>b.g.legs.length-a.g.legs.length)[0];
+  if(pass){
+   const label=name(pass.t.symbol,pass.t.mint);
+   cards.push({kind:'transit',label:'In transit',value:num(pass.g.legs.length),title:'legs in one swap',
+    detail:`${label} came in and went out. Absent on balance page 1.`,
+    time:'Balance · '+timeOf(d.review.balance_fetched_at),group:pass.index,
+    href:'#token-'+key(pass.t.mint),cta:'Trace '+label});
+  }
+ }
  return cards;
 }
 function walletPalette(address){
@@ -950,6 +1014,8 @@ function printPaths(p,kind){
   day:['M-12 -35L-22 -142L-6 -188L15 -134L11 -35Z','M-6 -188L15 -134L11 -35L0 -53Z',20],
   leg:['M-26 -16L-95 -124L36 -167L-1 -107L65 -82Z','M36 -167L-1 -107L-95 -124Z',8],
   token:['M-33 -26Q-119 -73 -79 -142Q-21 -212 47 -153Q93 -101 25 -25Z','M-79 -142Q-21 -212 47 -153L-25 -116Z',6],
+  routes:['M-11 -14L-80 -135L-14 -98L47 -170L27 -40Z','M-14 -98L47 -170L27 -40Z',7],
+  transit:['M-19 -28Q-88 -113 -50 -164L65 -101L23 -29Z','M-50 -164L65 -101L-34 -71Z',10],
   held:['M-36 -36L-68 -130L0 -174L68 -130L36 -36Z','M-68 -130L0 -174L32 -68Z',9]
  };
  const [leaf,fold,n]=folds[kind]||folds.week;
@@ -1003,6 +1069,11 @@ function hero(d,cards=storyCards(d,periods(d))){
  const stat=(ico,to,label,value,extra)=>`<a href="#${to}" class="stat"><span class="inline">${icon(ico)}${label}</span><b>${esc(value)}</b><small>${esc(extra)}</small></a>`;
  return `<div id="snapshot-notice" role="status">${snapshotNotice(d)}</div>${d.replay?'<div class="demo">Historical replay · '+stamp(d)+' · no live lookup</div>':''}${d.demo?'<div class="demo"><b>SYNTHETIC SAMPLE</b> · Fictional activity. This fixed week uses no live data.</div>':''}
  ${partialNote(d)}
+ <nav class="week-path noprint" aria-label="Follow your week">
+  <a href="#swaps"><span>01</span>Swap receipts</a>
+  <a href="#cleanup" id="open-dry"><span>02</span>Dry run</a>
+  <button class="share"><span>03</span>Share a card</button>
+ </nav>
  <section class="hero">
  <div class="edition line"><h1>${esc(shortWindow(d))} <span class="mono">UTC</span></h1>
  <div class="inline mono">${cards.length?`<button class="link share noprint" aria-label="Share current story">${icon('share')}Share card</button>`:''}${d.demo?'Synthetic':esc(short(d.address))}${d.cached?'<span id="cache-label"> · Cached</span>':''}</div></div>
@@ -1232,12 +1303,46 @@ function planSummary(rows,answers,kept){
  return {groups,quoted,total,pending};
 }
 
+const actionText={keep:'Keep',verify:'Verify evidence',inspect:'Inspect flags',quote:'Check quote',
+ retry:'Retry later',route:'Review missing route',compare:'Compare indication'};
+function dryRun(d,rows,answers,kept){
+ const counts={},gates={},quotes={};
+ const review=[];
+ const decisions=rows.map(r=>{
+  const h=d.holdings[r.index],hold=kept.has(r.index)||r.group==='keep';
+  const q=r.can_quote?answers.get(r.mint):null;
+  const gate=hold?'keep':d.demo||d.synthetic||d.replay?'blocked':
+   ['review_only','blocked','unknown'].includes(r.risk_gate)?r.risk_gate:'unknown';
+  const quote=!r.can_quote?'ineligible':!q?'unchecked':q.status==='ok'?'indicative':
+   q.code==='no_route'?'no_route':'unknown';
+  const action=hold?'keep':gate==='blocked'?'inspect':gate==='unknown'||!r.can_quote?'verify':
+   quote==='unchecked'?'quote':quote==='no_route'?'route':quote==='unknown'?'retry':'compare';
+  if(action==='compare')review.push(r);
+  for(const [target,k] of [[counts,action],[gates,gate],[quotes,quote]])target[k]=(target[k]||0)+1;
+  return {index:r.index,mint:r.mint,symbol:h.symbol,group:r.group,
+   amount_atomic:exactUnits(h)?h.amount_atomic:null,units:exactUnits(h),decimals:exactUnits(h)?h.decimals:null,
+   action,kept_by_user:kept.has(r.index),risk_gate:gate,
+   reason:hold?'Excluded from both totals.':r.gate_reason||'Risk evidence unknown.',
+   quote_status:quote,quote_time:quote==='indicative'?q.quoted_at:null,
+   output_usdc:quote==='indicative'?q.output_usdc:null,quote_cached:quote==='indicative'?!!q.cached:null,
+   in_quote_total:!hold&&quote==='indicative',in_filtered_total:action==='compare'};
+ });
+ const all=planSummary(rows,answers,kept),filtered=planSummary(review,answers,kept);
+ return {policy:'balance-review-v1',mode:'dry_run',trade_authorized:false,transactions_built:0,signatures:0,broadcasts:0,
+  report:d.demo||d.synthetic?'synthetic':d.replay?'replay':d.snapshot?'saved_snapshot':d.cached?'cached':'rolling',
+  snapshot_sha256:d.snapshot_sha256,window:d.window,report_time:d.as_of,balance_time:d.review.balance_fetched_at,
+  balance_page_limit:1,balances_available:d.review.balances_available,partial_activity:!!cut(d),
+  note:'Separate indicative quote times. Both totals exclude kept rows. Missing values stay null. No chain simulation.',
+  totals:{rows:rows.length,actions:counts,gates,quotes,quoted:all.quoted,indicative_usdc:all.total,
+   comparison_rows:filtered.quoted,filtered_usdc:filtered.total},rows:decisions};
+}
+
 function cleanupSection(d){
  const available=d.review.balances_available&&d.holdings.length;
  return `<section id="cleanup" tabindex="-1" class="card">
- <div class="line"><div><span class="over">Balance review · Read-only</span><h2>Cleanup plan</h2></div>
- ${available?`<button class="act noprint" id="build-plan">${icon('wallet')}Group ${count(d.holdings.length,'holding')}</button>`:''}</div>
- <p class="muted">${available?'Separate holdings to keep from potential quote checks. One balance page · '+esc(d.review.balance_fetched_at?secondUTC(d.review.balance_fetched_at):'Time unknown')+'.':
+ <div class="line"><div><span class="over">Balance review · Dry run</span><h2>Cleanup plan</h2></div>
+ ${available?`<button class="act noprint" id="build-plan">${icon('wallet')}Dry run · ${count(d.holdings.length,'holding')}</button>`:''}</div>
+ <p class="muted">${available?'Preview actions and risk gates. No transaction built or simulated. One balance page · '+esc(d.review.balance_fetched_at?secondUTC(d.review.balance_fetched_at):'Time unknown')+'.':
  d.review.balances_available?'No holdings returned on the balance page.':'Balances unavailable. The plan cannot infer holdings from swaps.'}
  ${d.demo?'Synthetic example. Quotes unavailable.':'No signing, swaps or account closures.'}</p>
  <p id="plan-status" role="status"></p><div id="plan-content"></div></section>`;
@@ -1245,14 +1350,18 @@ function cleanupSection(d){
 
 function planView(d,rows,answers,kept){
  const {groups,quoted,total,pending}=planSummary(rows,answers,kept);
+ const run=dryRun(d,rows,answers,kept);
  const item=r=>{
+  const decision=run.rows[r.index];
   const h=d.holdings[r.index],keptHere=kept.has(r.index);
-  const reason=keptHere?'Kept for this view. Excluded from the total.':
+  const reason=keptHere?'Kept for this view.':
    r.q?quoteLine(r.q):r.reason+(r.group==='unpriced'&&r.quote_gap?' '+r.quote_gap:'');
   return `<div class="plan-row">
    <div><b>${symbol(d,h.symbol,h.mint)}</b><div class="mono muted">${esc(h.mint)}</div></div>
    <div><b>${r.group==='unpriced'?'Unpriced':esc(humanUSD(h.usd))}</b><div class="muted">${esc(exactUnits(h)??num(h.amount))} units</div></div>
-   <div class="plan-reason">${esc(reason)}</div>
+   <div class="plan-reason"><span class="plan-gate ${decision.risk_gate}">${actionText[decision.action]} · ${esc(decision.risk_gate.replace('_',' '))}</span>
+    ${esc(decision.reason)}<br>${esc(reason)}
+    ${d.review.tokens.some(t=>t.mint&&t.mint===r.mint)?`<br><a href="#token-${key(r.mint)}">Review receipt ↓</a>`:''}</div>
    <div class="plan-actions noprint">
    ${r.can_quote&&!keptHere?`<button class="ghost" data-check="${r.index}">${r.q?'Recheck':'Get quote'}</button>`:''}
    ${r.group!=='keep'?`<button class="link" data-keep="${r.index}">${keptHere?'Undo keep':'Keep'}</button>`:''}
@@ -1263,10 +1372,14 @@ function planView(d,rows,answers,kept){
  <span>${count(quoted,'verified indication')} · ${pending.length} unchecked</span></div>
  <div><p>Separate quote times. The sum excludes kept and unverified rows and cannot predict combined proceeds.</p>
  ${pending.length?`<button class="act noprint" id="batch-quote">Check next ${count(Math.min(3,pending.length),'quote')} ${icon('arrow')}</button>`:''}</div></div>
+ <div class="line dry-tools"><div><h3>After review gates · ${run.totals.filtered_usdc??'—'} USDC</h3>
+ <div class="dry-totals small">${Object.entries(run.totals.gates).map(([k,n])=>`<span><b>${n}</b> ${k.replace('_',' ')}</span>`).join('')}</div>
+ <span class="muted">${run.totals.comparison_rows} of ${quoted} indications in comparison. Blocked and unknown rows stay out.</span></div>
+ <button class="ghost noprint" id="export-plan">${icon('save')}Save dry run JSON</button></div>
  <div class="plan-key">${Object.entries(groups).map(([k,g])=>g.length?`<a class="${k}" href="#plan-${k}">${planNames[k]} <b>${g.length}</b></a>`:`<span>${planNames[k]} 0</span>`).join('')}</div>
  <p class="muted">${d.demo?'Offline example.':d.quote_enabled?'Only a quote request sends Jupiter the mint pair and exact full report-time amount. A route or sale is never guaranteed.':'Quotes are off.'}
  Keep choices and quote results last for this view only. Unknown includes missing amounts and provider errors.</p>
- ${d.demo?'<p class="muted">Synthetic demo · Drafts are always blocked.</p>':`<p class="muted">Check unsigned draft opens TailCheck with only the mint and report-time atomic amount. Verify the amount and enter your public address there. A fresh risk check can stop the draft.</p>`}
+ ${d.demo?'<p class="muted">Synthetic demo · Drafts are always blocked.</p>':`<p class="muted">Review gates filter the comparison only. Separate research links open TailCheck with the mint and, for a draft check, the atomic amount. A fresh check there can stop the draft.</p>`}
  ${Object.entries(groups).map(([k,g])=>g.length?`<section class="plan-group ${k}" tabindex="-1" id="plan-${k}">
  <h3>${planNames[k]} <span>${g.length}</span></h3>${g.map(item).join('')}</section>`:'').join('')}`;
 }
@@ -1301,23 +1414,32 @@ function bindPlan(d){
  });
  if(!build)return;
  build.onclick=async()=>{
-  if(locked)return;
+  if(locked||rows)return;
   lock(true);state.textContent='Grouping report balances…';
   try{
    const plan=d.demo?d.cleanup_plan:await postReference('/api/cleanup-plan',reference(d));
    if(!content.isConnected)return;
-   if(!plan||plan.snapshot_sha256!==d.snapshot_sha256||!Array.isArray(plan.rows)||plan.rows.length!==d.holdings.length||
-    plan.rows.some((r,i)=>r.index!==i||r.mint!==d.holdings[i].mint||!Object.hasOwn(planNames,r.group)))
+   if(!plan||plan.snapshot_sha256!==d.snapshot_sha256||
+    (plan.dry_run&&(plan.dry_run.policy!=='balance-review-v1'||plan.dry_run.trade_authorized!==false))||!Array.isArray(plan.rows)||plan.rows.length!==d.holdings.length||
+    plan.rows.some((r,i)=>r.index!==i||r.mint!==d.holdings[i].mint||!['quotable','unknown','unpriced','keep'].includes(r.group)||
+     typeof r.can_quote!=='boolean'||(r.can_quote&&(r.group==='keep'||r.group==='unknown'||d.demo||d.replay||d.synthetic))))
     throw Error('Plan did not match this report.');
-   rows=plan.rows;draw();build.hidden=true;
+   rows=plan.rows.map(row=>plan.dry_run?row:{...row,risk_gate:'unknown',gate_reason:'Older plan. Risk evidence unknown.'});
+   draw();build.hidden=true;
    state.textContent='Grouped '+count(rows.length,'holding')+'. No new quotes requested.';
    content.tabIndex=-1;content.focus({preventScroll:true});
-  }catch(e){state.textContent='Plan unavailable. '+(e.name==='AbortError'?'Timed out.':e.message)}
+  }catch(e){state.textContent='Plan status unknown. '+(e.name==='AbortError'?'Timed out.':e.message)}
   finally{lock(false)}
  };
  content.onclick=async event=>{
   const button=event.target.closest('button');
   if(!button||locked||!rows)return;
+  if(button.id==='export-plan'){
+   const run=dryRun(d,rows,answers,kept);
+   download(JSON.stringify(run,null,2),'weekbook-'+run.report+'-dry-run.json','application/json');
+   state.textContent='JSON prepared locally · '+count(run.rows.length,'row')+'. No signature or broadcast.';
+   return;
+  }
   if(button.hasAttribute('data-keep')){
    const i=Number(button.dataset.keep);
    if(kept.has(i))kept.delete(i);else kept.add(i);
@@ -1982,7 +2104,7 @@ function bindStories(d,cards,openDay,initial=0){
   }
   if(location.hash!==link.hash)history.pushState(null,'',link.hash);
   if(c.period!=null)openDay(c.period);
-  if(c.href==='#swaps')filterList(d,'swaps',c.kind==='week'&&d.swaps.length?'groups':'all');
+  if(c.href==='#swaps')filterList(d,'swaps',['week','routes'].includes(c.kind)&&d.swaps.length?'groups':'all');
   if(c.href==='#transfers')filterList(d,'transfers','all');
   const receipt=c.period!=null?$('#day-detail'):c.kind==='leg'?$('#swaps .callout'):null;
   if(!receipt){scrollToPart(link.hash);return}
@@ -2038,6 +2160,10 @@ function render(d,target){
  $$('[data-holding]').forEach(btn=>btn.onclick=()=>downloadCsv(d,btn,d.holdings[+btn.dataset.holding]));
  bindMarks(d);
  bindPlan(d);
+ $('#open-dry').onclick=()=>{
+  const build=$('#build-plan');
+  if(build&&!build.hidden&&!build.disabled)build.click();
+ };
  const guided=$('[data-guide]');
  if(guided)guided.onclick=event=>{
   if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
@@ -2065,6 +2191,7 @@ function render(d,target){
  if(desired?.invalid)$('#snapshot-notice').append(' Requested story unavailable for this report. Showing the full week.');
 
  bindShare(d,days,()=>selected,currentStory);
+ if(target==='#cleanup'&&$('#build-plan'))$('#build-plan').click();
  const hash=sectionIds.includes(target)||target.startsWith('#token-')?target:'';
  const targetUrl=desired&&!desired.invalid?storyUrl(d,cards[desired.index],desired.day):reportUrl(d);
  history.replaceState(null,'',targetUrl+hash);activeQuery=location.search;
@@ -2072,6 +2199,7 @@ function render(d,target){
  if(!hash||hash==='#report'||!scrollToPart(hash)){
   report.focus({preventScroll:true});window.scrollTo(0,0);
  }
+ if(target==='#share')$('.week-path .share').click();
 }
 
 let busy = false;
@@ -2090,7 +2218,7 @@ async function load(address="", demo=false, target="", snapshot=null) {
   }
   busy = true;
   input.value = demo ? "" : address;
-  const controls = document.querySelectorAll("#addr,#go,.ex,#demo");
+  const controls = document.querySelectorAll("#addr,#go,.ex,#demo,[data-start]");
   controls.forEach(el=>el.disabled=true);
   const phase = snapshot ? "Opening the saved snapshot" : demo ? "Opening the synthetic example" : "Reading seven days of Solana activity";
   msg.innerHTML = `<b>${phase}</b>
@@ -2130,7 +2258,7 @@ async function load(address="", demo=false, target="", snapshot=null) {
     busy = false;
   }
   if (failure) {
-    msg.innerHTML = `<p class="error">${esc(failure)}</p><div class="actions"><button class="ghost" id="retry">Retry</button><button class="ghost" id="active-retry">Active week example</button></div>`+
+    msg.innerHTML = `<p class="error">Report unknown · ${esc(failure)}</p><div class="actions"><button class="ghost" id="retry">Retry</button><button class="ghost" id="active-retry">Active week example</button></div>`+
       (demo ? "" : '<button class="ghost" id="sample-retry">Open synthetic example</button>');
     $("#retry").onclick=()=>load(address,demo,target,snapshot);$("#active-retry").onclick=()=>load($(".ex").dataset.a);
     if (!demo) $("#sample-retry").onclick = () => load("",true);
@@ -2148,6 +2276,27 @@ document.querySelectorAll(".ex").forEach(button=>{
 $("#demo").onclick = () => load("",true);
 const params = new URLSearchParams(location.search);
 const wallet = params.get("wallet") || params.get("a");
+// Read configuration independently. Neither permission nor upstream health is inferred from a key.
+document.querySelectorAll('[data-health]').forEach(async node=>{
+ if(wallet||params.has('snapshot')||params.has('demo')||params.has('fixture'))return;
+ const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),3500);
+ try{
+  const response=await fetch('/api/health',{signal:ctrl.signal,cache:'no-store'}),h=await response.json();
+  if(!response.ok||h.ok!==true||typeof h.coingecko_key_configured!=='boolean'||typeof h.quote_enabled!=='boolean')throw Error();
+  const hint=h.active_week_cache;
+  const ready=typeof hint?.as_of==='string'&&Number.isFinite(Date.parse(hint.as_of))&&
+   Number.isSafeInteger(hint.loaded_legs)&&hint.loaded_legs>=0;
+  const example=ready?'Cached example · '+timeOf(hint.as_of)+' · '+count(hint.loaded_legs,'loaded leg'):
+    hint===null?'Public example · Read on request':'Public example · Cache unknown';
+  node.textContent=h.coingecko_key_configured?example+' · '+(h.quote_enabled?'Quotes configured':'Quotes off'):
+   'Report API unconfigured · Synthetic sample available';
+ }catch{node.textContent='Public example · Service status unknown'}
+ finally{clearTimeout(timeout)}
+});
+document.querySelectorAll('[data-start]').forEach(button=>button.onclick=()=>{
+ load($('.ex').dataset.a,false,button.dataset.start);
+});
+
 if (params.has("snapshot")) load("",false,location.hash,params.get("snapshot"));
 else if (params.get("demo")==="1" || params.get("fixture")==="1") load("",true,location.hash);
 else if (wallet) load(wallet,false,location.hash);

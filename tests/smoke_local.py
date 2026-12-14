@@ -50,6 +50,9 @@ def phase_two(read, send):
         records = read("/api/week.csv?address="+ref["address"])[2]
         status, plan = send("/api/cleanup-plan", ref)
         assert status == 200 and plan["rows"][0]["group"] == "quotable"
+        assert plan["dry_run"]["trade_authorized"] is False
+        assert plan["rows"][0]["risk_gate"] == "blocked"
+        assert b"export-plan" in home and b"dry_run" in home
         status, meta = send("/api/snapshots", ref)
         assert status == 200
         app.CACHE.clear()

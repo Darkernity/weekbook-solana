@@ -1,0 +1,93 @@
+{
+  "origin": "Recorded public example, 2026-12-14 11:32 UTC. Selected fields only. No live requests.",
+  "snapshot_sha256": "dbf9b8fc5bf4748d7a21f83da339949451ac475894015a49fa0bc2e7a3c751f3",
+  "window": {
+    "start": "2026-12-07T11:32:00Z",
+    "end": "2026-12-14T11:32:00Z",
+    "days": 7,
+    "timezone": "UTC"
+  },
+  "as_of": "2026-12-14T11:32:36.820760Z",
+  "holdings": [
+    {
+      "mint": "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe",
+      "symbol": "ANT",
+      "amount": 0.010528,
+      "amount_atomic": "10528",
+      "decimals": 6,
+      "usd": 1.23824200891487,
+      "review_reasons": [],
+      "price_usd": 117.6141725793
+    }
+  ],
+  "checkups": [
+    {
+      "mint": "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe",
+      "tier": "headsup",
+      "gaps": [],
+      "checks": [
+        {
+          "check": "Pool reserves",
+          "label": "Larger reserves",
+          "tier": "typical"
+        },
+        {
+          "check": "Who holds it",
+          "label": "Top-heavy",
+          "tier": "headsup"
+        },
+        {
+          "check": "Mint controls",
+          "label": "Enabled",
+          "tier": "headsup"
+        }
+      ]
+    }
+  ],
+  "review": {
+    "balance_fetched_at": "2026-12-14T11:32:35.058764Z",
+    "balances_available": true
+  },
+  "quote": {
+    "status": "ok",
+    "mint": "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe",
+    "input_units": "0.010528",
+    "output_usdc": "1.236012",
+    "quoted_at": "2026-12-14T11:32:51.672651Z",
+    "cached": false
+  },
+  "selected_swaps": [
+    {
+      "tx_hash": "2NyALgbUpsP2kE1okHx2VLQEhv9JskmBN9uv4f4uLPNgtvnwTBAq9M8Z7iiVh1iSUbq27Js4Q54v2ZoT4wYPkXnn",
+      "from_mint": "23xY8hk7K7CY8fkXqdYrebGLPYbauDJ2YcmpTF6kpump",
+      "from_symbol": "\u30d1\u30f3\u30c1",
+      "to_mint": "So11111111111111111111111111111111111111112",
+      "to_symbol": "SOL",
+      "time": "2026-12-11T19:00:26Z"
+    },
+    {
+      "tx_hash": "3ZA9S6z3fYmb61HR55hU8wvzy4fmVaUQEokpnR1YUrorUv61cZM8Peu4Gm47xLjFqtryEnp67ZxBq5U57jpwzW4c",
+      "from_mint": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+      "from_symbol": "TSLAx",
+      "to_mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "to_symbol": "USDC",
+      "time": "2026-12-09T12:45:41Z"
+    },
+    {
+      "tx_hash": "3ZA9S6z3fYmb61HR55hU8wvzy4fmVaUQEokpnR1YUrorUv61cZM8Peu4Gm47xLjFqtryEnp67ZxBq5U57jpwzW4c",
+      "from_mint": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+      "from_symbol": "TSLAx",
+      "to_mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "to_symbol": "USDC",
+      "time": "2026-12-09T12:45:41Z"
+    },
+    {
+      "tx_hash": "3ZA9S6z3fYmb61HR55hU8wvzy4fmVaUQEokpnR1YUrorUv61cZM8Peu4Gm47xLjFqtryEnp67ZxBq5U57jpwzW4c",
+      "from_mint": "5s3t8vPHtXEhAum5AcivYBxvpdGeKfhkL4o5319Kpump",
+      "from_symbol": "TI",
+      "to_mint": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+      "to_symbol": "TSLAx",
+      "time": "2026-12-09T12:45:41Z"
+    }
+  ]
+}

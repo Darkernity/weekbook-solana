@@ -105,11 +105,50 @@ def eligible(holding, frequencies, report, enabled):
     return None
 
 
+DRY_RUN = "balance-review-v1"
+
+
+def review_gate(holding, group, report, checks):
+    """Report-time comparison gate. It never grants a trading permission."""
+    if group == "keep":
+        return "keep", "Excluded major mint."
+    if report.get("demo") or report.get("synthetic") or report.get("replay"):
+        return "blocked", "Example or replay. No live action."
+    if not report["review"].get("balances_available"):
+        return "unknown", "Balance coverage unavailable."
+    if group == "unpriced":
+        return "blocked", "Verify the mint and missing price."
+    if group != "quotable":
+        return "unknown", "Exact quote inputs unavailable."
+    flags = holding.get("review_reasons")
+    if flags:
+        return "blocked", "Thin reported reserve." if "thin_reserve" in flags else "Balance needs review."
+    if flags != [] or len(checks) != 1:
+        return "unknown", "No unique report-time check-up."
+    check = checks[0]
+    if check.get("tier") in ("headsup", "caution"):
+        labels = [v.get("label") for v in (check.get("checks") or []) if isinstance(v, dict)
+                  and v.get("tier") in ("headsup", "caution") and isinstance(v.get("label"), str)]
+        return "blocked", "Check-up flagged " + (", ".join(labels) if labels else "this mint") + "."
+    details = check.get("checks")
+    required = {"Pool reserves", "Who holds it", "Mint controls"}
+    if (check.get("tier") != "typical" or check.get("gaps") != [] or not isinstance(details, list)
+            or len(details) != len(required) or any(not isinstance(d, dict) or d.get("tier") != "typical"
+                                                  for d in details)
+            or {d.get("check") for d in details} != required):
+        return "unknown", "Incomplete report-time checks."
+    return "review_only", "Three typical checks at report time. A fresh check is still required."
+
+
 def plan(report, configured_url):
     """Project the report only. No quote, wallet refresh or persistent choices."""
     enabled = bool(endpoint(configured_url))
     counts = Counter(h.get("mint") for h in report["holdings"])
     rows = []
+    by_mint = defaultdict(list)
+    for check in report.get("checkups") or []:
+        if isinstance(check, dict) and isinstance(check.get("mint"), str):
+            by_mint[check["mint"]].append(check)
     for i, holding in enumerate(report["holdings"]):
         mint = holding.get("mint")
         gap = eligible(holding, counts, report, enabled)
@@ -123,9 +162,12 @@ def plan(report, configured_url):
             group, reason = "unknown", gap
         else:
             group, reason = "quotable", "Exact report amount available. Route unchecked."
-        rows.append({"index": i, "mint": mint, "group": group, "reason": reason,
+        gate, detail = review_gate(holding, group, report, by_mint[mint])
+        rows.append({"index": i, "risk_gate": gate, "gate_reason": detail, "mint": mint, "group": group, "reason": reason,
                      "can_quote": not gap and group != "keep", "quote_gap": gap})
     return {"rows": rows, "snapshot_sha256": report["snapshot_sha256"],
+            "dry_run": {"policy": DRY_RUN, "trade_authorized": False,
+                        "gate_counts": dict(Counter(r["risk_gate"] for r in rows))},
             "balance_fetched_at": report["review"]["balance_fetched_at"],
             "balances_available": report["review"]["balances_available"], "balance_page_limit": 1}
 

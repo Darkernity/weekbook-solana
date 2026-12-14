@@ -12,7 +12,28 @@ These are historical observations from **J8DF…TLxs at 2026-12-14 01:49:18 UTC*
 
 ![Deployed saved snapshot from 2026-12-14 08:01:51 UTC, marked Not live, with 78 swaps and 108 reported legs](docs/screenshots/05-snapshot.png)
 
-**In this checkout** · [Share stories](#share-a-story-or-the-whole-set) · [Cleanup plan and Jupiter](#read-only-cleanup-plan-and-jupiter). The dated deployment evidence below predates these additions.
+**Earlier features** · [Share stories](#share-a-story-or-the-whole-set) · [Cleanup plan and Jupiter](#read-only-cleanup-plan-and-jupiter). The dated deployment evidence below predates these additions.
+
+## From one receipt to a dry run in 60 seconds
+
+1. Choose **Active week**. The landing status shows configuration and, when available, the time and leg count of the cached Active week example. It never requests a wallet before you click. Check the returned window and any cache, partial, synthetic or saved labels. Find **Routes** for a contrast of single- and multi-leg signatures, or **In transit** to open the exact legs of a mint received and sent under the same signature but absent from balance page one. The page alone cannot prove its final balance.
+2. Choose **Dry run**. Every returned holding gets an action, quote status and report-time comparison gate. Optional **Get quote** asks for one indication. Choose **Keep** to remove that row from both sums, then **Save dry run JSON** to inspect the decision and exact units locally. A plan preview builds zero transactions. No simulation, wallet access, signature, broadcast, sale, burn or account close.
+3. Choose **Share a card**. Pick one PNG or the whole ZIP. New story types use the same saved-report links, timestamps, partial coverage and synthetic labels as the original deck. All stories cover the loaded rolling seven-day UTC period. There is no annual extrapolation.
+
+**Candidate evidence.** In a local replay of the public Dec 14 11:32 UTC report, 18 of 78 swap signatures had multiple legs, TSLAx appeared on both sides of a three-leg signature and the deck produced seven cards. The 13 balance rows yielded two keep, nine blocked and two unknown comparison gates. The historical 1.236012 USDC indication for ANT counted in the quote sum but stayed out of the filtered comparison because the check-up flagged concentration and controls. No other indication was required. The filtered sum remained null. This is a re-analysis of the recorded input, with no new live requests.
+
+### What the dry run filters
+
+`POST /api/cleanup-plan` keeps its original reference, group and eligibility contract. The response adds `dry_run.policy=balance-review-v1`, `gate_counts` and `trade_authorized=false`, plus `risk_gate` and `gate_reason` on each ordered row. The comparison uses only the report. Missing checks cannot grant clearance.
+
+| Comparison gate | Meaning |
+|---|---|
+| `keep` | Excluded major mint or an explicit Keep choice in this view. |
+| `blocked` | Example, unpriced balance, holding review flag or a caution / heads-up check-up. |
+| `unknown` | Missing precision or coverage, quotes disabled, no unique check-up, unsupported or incomplete evidence. |
+| `review_only` | Eligible row with one complete, typical report-time check-up of reserves, concentration and mint controls. A fresh review is still necessary. |
+
+The indicative total adds non-kept verified indications in integer USDC millionths. The filtered comparison additionally requires `review_only`. Neither sum predicts combined proceeds. No qualifying quotes gives null. Report and quote times are separate. Each JSON row keeps the mint, exact atoms and units when known, next review action, gate reason, quote status and inclusion in each sum. Keep choices and indications last only in the current view. No wallet or snapshot ID field is exported in this file. Treat the holdings and amounts as sensitive. Independent read-only quotes and the link to a separate fresh TailCheck assessment remain available under their original conditions.
 
 ## Try one question in 30 seconds
 
@@ -28,7 +49,7 @@ These are historical observations from **J8DF…TLxs at 2026-12-14 01:49:18 UTC*
 - The public example regenerated uncached at 11:32:36 UTC: **78 swap groups, 108 legs, 13 holdings**, 39 of 40 upstream calls HTTP 200 (one 404 kept visible). The cleanup plan grouped 13 rows into 7 quotable, 2 keep (SOL/USDC) and 4 unpriced.
 - **One real read-only quote in the product:** 10,528 ANT atoms (0.010528 ANT, the exact reported balance) returned **1.236012 USDC** at 11:32:51 UTC after pair, atomic-input, route and positive-output checks. A second in-page quote at 12:42:01 UTC returned 1.232524 USDC for the same exact amount. Other rows were not quoted and stay unknown; a quote is an indication at a moment, not proceeds. Separately, the TailCheck draft pipeline simulated an unsigned ANT order successfully in a test harness (mainnet `simulateTransaction`, slot 481409181), while ANT's fresh risk decision itself paused on a supply conflict — so the product gate would stop it. Nothing was signed, sold or closed.
 - An explicitly saved snapshot reopened marked **Not live** with the identical window and byte-identical CSV (235 lines); snapshots expire after seven days.
-- **75 offline tests** pass in an empty environment. No account, wallet connection or signature. We claim no real users or retention.
+- That build ran 75 offline tests. The candidate runs 82 tests in an empty environment. No account, wallet connection or signature. We claim no real users or retention.
 
 ![Live public week, 2026-12-14: 78 swaps, 108 legs, story cards](docs/screenshots/08-live-week.png)
 
@@ -45,7 +66,7 @@ The comparison uses project descriptions reviewed on **2026-12-14**, without ind
 
 ## Quick start
 
-Python 3.10+ with SQLite and a browser are sufficient. The app uses the standard library and plain JavaScript. Run from this directory.
+Python 3.10+ with SQLite and a browser are sufficient. The app uses the standard library and plain JavaScript. Run from this directory. Include Node 18+ on PATH for the complete offline suite.
 
 ```sh
 python3 -B -m unittest discover -s tests -v
@@ -95,7 +116,7 @@ The later CSV had SHA-256 `18b98b5522ebbcf0371a6a06aad5144195f07ae606006b63fe05d
 
 ## API, storage and privacy
 
-`GET /api/health` exposes the rule version, time and a key-configured boolean. `GET /api/demo` and `/api/demo.csv` stay offline. Legacy links `?a=`, `?wallet=`, `?demo=1`, `?fixture=1` and section anchors like `#token-<mint>` remain available.
+`GET /api/health` exposes the rule version, time, configuration flags and `active_week_cache`. This hint is null or contains only `as_of` and `loaded_legs` for the one built-in public example. It never triggers a lookup or scans other wallets. A timed-out health check leaves the status unknown. `GET /api/demo` and `/api/demo.csv` stay offline. Legacy links `?a=`, `?wallet=`, `?demo=1`, `?fixture=1` and section anchors like `#token-<mint>` remain available.
 
 | Request | Contract |
 | --- | --- |
@@ -116,11 +137,11 @@ Use a private persistent directory for `WEEKBOOK_SNAPSHOT_DB` (default `state/sn
 
 ## Share a story or the whole set
 
-[Try the busiest-day story](http://127.0.0.1:8404/?demo=1&story=day) in the fixed example. Cards follow the available receipts. The set can contain a weekly summary, busiest 24 hours, largest priced leg, smaller tokens and received mints still held. Swipe, use the arrow keys or choose a progress marker. Select a card to inspect its records.
+[Try the busiest-day story](http://127.0.0.1:8404/?demo=1&story=day) in the fixed example. Cards follow the available receipts. The set can contain a weekly summary, busiest 24 hours, largest priced leg, smaller tokens, received mints still held, mixed route lengths and mints seen on both sides of one signature but absent on balance page one. Swipe, use the arrow keys or choose a progress marker. Select a card to inspect its records.
 
 **Share story** previews the current card. Switch cards with the numbered illustrations inside the dialog. Download its 1200 × 1040 PNG or every available card as one numbered ZIP. On supported devices the share sheet can receive all PNGs. The images and text abbreviate the address, retain report time and mark synthetic or saved material. File creation happens locally. Image files contain no snapshot link. If file sharing fails, use the ZIP or text summary.
 
-**Save snapshot & copy story link** explicitly saves a rolling week under the same seven-day sharing policy as the original export. The dialog copies `/?snapshot=<id>&story=held`, for example. A selected 24-hour period adds `&day=0` through `&day=6`. A busiest-day card uses its own interval. The separate Exports link opens the complete report. Card selection uses stable names `week`, `day`, `leg`, `token` and `held`. Reopening rebuilds the deck from stored records without a live wallet request. If a card is unavailable the page discloses that and shows the report. Missing or expired snapshots never fall back to a rolling week. Sharing an individual story link gives access to the **entire saved report and CSV**, including the wallet address.
+**Save snapshot & copy story link** explicitly saves a rolling week under the same seven-day sharing policy as the original export. The dialog copies `/?snapshot=<id>&story=held`, for example. A selected 24-hour period adds `&day=0` through `&day=6`. A busiest-day card uses its own interval. The separate Exports link opens the complete report. Card selection uses stable names `week`, `day`, `leg`, `token`, `held`, `routes` and `transit`. Reopening rebuilds the deck from stored records without a live wallet request. If a card is unavailable the page discloses that and shows the report. Missing or expired snapshots never fall back to a rolling week. Sharing an individual story link gives access to the **entire saved report and CSV**, including the wallet address.
 
 ## Share a story or check an unsigned draft
 
